@@ -1,10 +1,11 @@
 """
-삼성전자(005930) 외국인 수급 기반 자동 매수/매도 시그널 알림 봇 (네이버 금융 버전)
-- KRX 로그인 없이 네이버 금융에서 종가, 20일 이평선, 외국인/기관 순매수 데이터를 자동 수집
+삼성전자(005930) 외국인 수급 기반 자동 매수/매도 시그널 알림 봇 (네이버 JSON API 버전)
+- 네이버 증권 모바일 JSON API를 통해 종가, 20일 이평선, 외국인/기관 순매수 데이터를 안정적으로 수집
 - 텔레그램(Telegram) 및 이메일(Gmail SMTP) 동시/선택 발송 지원
 """
 
 import os
+import re
 import sys
 import smtplib
 import xml.etree.ElementTree as ET
@@ -22,12 +23,10 @@ import pandas as pd
 TICKER = "005930"
 STOCK_NAME = "삼성전자"
 
-# 보유 포지션 설정 (코어 70% + 수급 대응 30%)
 HOLDING_SHARES = int(os.getenv("HOLDING_SHARES", "192"))
 AVG_PRICE = int(os.getenv("AVG_PRICE", "209993"))
 CORE_RATIO = float(os.getenv("CORE_RATIO", "0.70"))
 
-# 시그널 기준 가격 및 수급 필터
 BUY_FLOOR_PRICE = int(os.getenv("BUY_FLOOR_PRICE", "170000"))
 TRIM_TRIGGER_PRICE = int(os.getenv("TRIM_TRIGGER_PRICE", "250000"))
 CONSEC_SELL_DAYS = int(os.getenv("CONSEC_SELL_DAYS", "3"))
@@ -36,7 +35,6 @@ REENTRY_BUY_DAYS = int(os.getenv("REENTRY_BUY_DAYS", "3"))
 REENTRY_CUM_5D_THRESHOLD = int(os.getenv("REENTRY_CUM_5D", "5000000"))
 HIGH_LOOKBACK_DAYS = int(os.getenv("HIGH_LOOKBACK_DAYS", "20"))
 
-# 알림 발송 옵션
 SEND_ONLY_ON_SIGNAL = os.getenv("SEND_ONLY_ON_SIGNAL", "false").lower() == "true"
 FORCE_SEND = os.getenv("FORCE_SEND", "false").lower() == "true"
 
@@ -46,12 +44,13 @@ HEADERS = {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/124.0.0.0 Safari/537.36"
-    )
+    ),
+    "Referer": f"https://m.stock.naver.com/domestic/stock/{TICKER}/total",
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
 
 class _TableParser(HTMLParser):
-    """추가 패키지 없이 네이버 금융 HTML 테이블 행을 추출하는 파서"""
     def __init__(self):
         super().__init__()
         self.in_td = False
@@ -78,13 +77,61 @@ class _TableParser(HTMLParser):
             self._buf.append(data)
 
 
-def _to_int(text: str) -> int:
-    cleaned = text.replace(",", "").replace("+", "").strip()
+def _to_int(val) -> int:
+    if val is None:
+        return 0
+    if isinstance(val, (int, float)):
+        return int(val)
+    cleaned = str(val).replace(",", "").replace("+", "").strip()
     return int(cleaned) if cleaned and cleaned != "-" else 0
 
 
+def _fetch_investor_flow_json(ticker: str) -> dict:
+    """1차 시도: 네이버 증권 모바일 공식 JSON API로 외국인·기관 순매수 조회"""
+    url = f"https://m.stock.naver.com/api/stock/{ticker}/trend?pageSize=40&page=1"
+    resp = requests.get(url, headers=HEADERS, timeout=15)
+    resp.raise_for_status()
+    data = resp.json()
+
+    items = data if isinstance(data, list) else data.get("datas", [])
+    flow_records = {}
+    for item in items:
+        bizdate = str(item.get("bizdate", "")).strip()
+        if len(bizdate) == 8 and bizdate.isdigit():
+            dt = pd.to_datetime(bizdate, format="%Y%m%d")
+            frgn = _to_int(item.get("foreignerPureBuyQuant"))
+            inst = _to_int(item.get("organPureBuyQuant"))
+            flow_records[dt] = (frgn, inst)
+    return flow_records
+
+
+def _fetch_investor_flow_html(ticker: str) -> dict:
+    """2차 보조 시도: 네이버 금융 PC 웹페이지 HTML 파싱"""
+    pc_headers = dict(HEADERS)
+    pc_headers["Referer"] = f"https://finance.naver.com/item/main.naver?code={ticker}"
+    flow_records = {}
+
+    for page in (1, 2):
+        url = f"https://finance.naver.com/item/frgn.naver?code={ticker}&page={page}"
+        resp = requests.get(url, headers=pc_headers, timeout=15)
+        resp.raise_for_status()
+        resp.encoding = "euc-kr"
+
+        parser = _TableParser()
+        parser.feed(resp.text)
+
+        for row in parser.rows:
+            if len(row) >= 7:
+                m = re.search(r"(\d{4}\.\d{2}\.\d{2})", row[0])
+                if m:
+                    dt = pd.to_datetime(m.group(1), format="%Y.%m.%d")
+                    inst_net = _to_int(row[5])
+                    frgn_net = _to_int(row[6])
+                    flow_records[dt] = (frgn_net, inst_net)
+    return flow_records
+
+
 def get_market_data(ticker: str) -> pd.DataFrame:
-    """네이버 금융에서 최근 60거래일 OHLCV 및 외국인·기관 순매수 데이터를 수집합니다."""
     # 1) 일별 시세 (OHLCV) 수집
     ohlcv_url = f"https://fchart.stock.naver.com/sise.nhn?symbol={ticker}&timeframe=day&count=60&requestType=0"
     resp = requests.get(ohlcv_url, headers=HEADERS, timeout=15)
@@ -110,25 +157,18 @@ def get_market_data(ticker: str) -> pd.DataFrame:
 
     df = pd.DataFrame(ohlcv_records).set_index("날짜").sort_index()
 
-    # 2) 외국인·기관 순매수량 수집 (최근 2페이지 = 약 40거래일)
+    # 2) 외국인·기관 순매수량 수집 (JSON API 우선 -> 실패 시 HTML 보조)
     flow_records = {}
-    for page in (1, 2):
-        flow_url = f"https://finance.naver.com/item/frgn.naver?code={ticker}&page={page}"
-        f_resp = requests.get(flow_url, headers=HEADERS, timeout=15)
-        f_resp.raise_for_status()
+    try:
+        flow_records = _fetch_investor_flow_json(ticker)
+    except Exception as e:
+        print(f"[안내] 모바일 JSON API 조회 실패({e}), PC 웹페이지로 재시도합니다.")
 
-        parser = _TableParser()
-        parser.feed(f_resp.text)
-
-        for row in parser.rows:
-            if len(row) >= 7 and len(row[0]) == 10 and row[0].count(".") == 2:
-                try:
-                    dt = pd.to_datetime(row[0], format="%Y.%m.%d")
-                    inst_net = _to_int(row[5])
-                    frgn_net = _to_int(row[6])
-                    flow_records[dt] = (frgn_net, inst_net)
-                except ValueError:
-                    continue
+    if not flow_records:
+        try:
+            flow_records = _fetch_investor_flow_html(ticker)
+        except Exception as e:
+            print(f"[안내] PC 웹페이지 조회 실패({e})")
 
     if not flow_records:
         raise RuntimeError("네이버 금융 투자자별 수급 데이터를 불러오지 못했습니다.")
@@ -228,126 +268,3 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
     profit_krw = eval_amount - cost_amount
     profit_pct = (profit_krw / cost_amount * 100.0) if cost_amount > 0 else 0.0
     core_shares = int(round(HOLDING_SHARES * CORE_RATIO))
-    tactical_shares = HOLDING_SHARES - core_shares
-
-    return {
-        "date": latest_date.strftime("%Y-%m-%d"),
-        "close": close,
-        "change_pct": change_pct,
-        "ma20": ma20,
-        "ma20_gap_pct": ma20_gap_pct,
-        "foreign_1d": foreign_1d,
-        "inst_1d": inst_1d,
-        "retail_1d": retail_1d,
-        "foreign_5d": foreign_5d,
-        "consec_sell": consec_sell,
-        "consec_buy": consec_buy,
-        "recent_high": recent_high,
-        "signal_code": signal_code,
-        "signal_title": signal_title,
-        "action_guide": action_guide,
-        "is_alert_trigger": is_alert_trigger,
-        "eval_amount": eval_amount,
-        "profit_krw": profit_krw,
-        "profit_pct": profit_pct,
-        "core_shares": core_shares,
-        "tactical_shares": tactical_shares,
-    }
-
-
-def format_report(res: dict) -> tuple[str, str]:
-    subject = f"[{STOCK_NAME} 시그널] {res['date']} {res['close']:,}원 ({res['change_pct']:+.2f}%) - {res['signal_code']}"
-    streak_text = (
-        f"순매수 {res['consec_buy']}일 연속"
-        if res["consec_buy"] > 0
-        else f"순매도 {res['consec_sell']}일 연속"
-    )
-
-    body = (
-        f"📊 {STOCK_NAME}({TICKER}) 장 마감 수급 리포트 ({res['date']})\n"
-        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"{res['signal_title']}\n\n"
-        f"💡 대응 가이드\n"
-        f"{res['action_guide']}\n\n"
-        f"📈 주가 및 기술적 지표\n"
-        f"• 종가: {res['close']:,}원 ({res['change_pct']:+.2f}%)\n"
-        f"• 20일 이평선: {res['ma20']:,.0f}원 (이격도 {res['ma20_gap_pct']:+.2f}%)\n"
-        f"• 최근 {HIGH_LOOKBACK_DAYS}일 최고가: {res['recent_high']:,}원\n\n"
-        f"🌍 수급 현황 (단위: 주)\n"
-        f"• 외국인 당일: {res['foreign_1d']:+,}주\n"
-        f"• 외국인 5일 누적: {res['foreign_5d']:+,}주\n"
-        f"• 외국인 연속 흐름: {streak_text}\n"
-        f"• 기관 당일: {res['inst_1d']:+,}주 / 개인(추정): {res['retail_1d']:+,}주\n\n"
-        f"💼 내 포지션 ({HOLDING_SHARES}주 / 평단 {AVG_PRICE:,}원)\n"
-        f"• 평가금액: {res['eval_amount']:,}원\n"
-        f"• 평가손익: {res['profit_krw']:+,}원 ({res['profit_pct']:+.2f}%)\n"
-        f"• 비중 분리: 코어 {res['core_shares']}주(70%) / 수급대응 {res['tactical_shares']}주(30%)\n"
-        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"기준: 매수 ≤ {BUY_FLOOR_PRICE:,}원 | 축소감시 ≥ {TRIM_TRIGGER_PRICE:,}원"
-    )
-    return subject, body
-
-
-def send_telegram(message: str) -> None:
-    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not chat_id:
-        print("[Telegram] 환경변수 미설정으로 발송을 건너뜁니다.")
-        return
-
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {"chat_id": chat_id, "text": message}
-    resp = requests.post(url, json=payload, timeout=15)
-    resp.raise_for_status()
-    print("[Telegram] 알림 발송 완료")
-
-
-def send_email(subject: str, body: str) -> None:
-    sender = os.getenv("EMAIL_SENDER", "").strip()
-    password = os.getenv("EMAIL_PASSWORD", "").strip()
-    receiver = os.getenv("EMAIL_RECEIVER", "").strip()
-    smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com").strip()
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-
-    if not sender or not password or not receiver:
-        print("[Email] 환경변수 미설정으로 발송을 건너뜁니다.")
-        return
-
-    msg = MIMEMultipart()
-    msg["From"] = sender
-    msg["To"] = receiver
-    msg["Subject"] = subject
-    msg.attach(MIMEText(body, "plain", "utf-8"))
-
-    with smtplib.SMTP(smtp_server, smtp_port, timeout=20) as server:
-        server.starttls()
-        server.login(sender, password)
-        server.sendmail(sender, [receiver], msg.as_string())
-    print("[Email] 이메일 발송 완료")
-
-
-def main() -> None:
-    now_kst = datetime.now(KST)
-    today_str = now_kst.strftime("%Y-%m-%d")
-
-    df = get_market_data(TICKER)
-    latest_date_str = df.index[-1].strftime("%Y-%m-%d")
-
-    if (latest_date_str != today_str) and (not FORCE_SEND):
-        print(f"오늘은 휴장일이거나 데이터가 아직 갱신되지 않았습니다. (오늘: {today_str}, 최신: {latest_date_str})")
-        sys.exit(0)
-
-    res = evaluate_signal(df)
-    subject, body = format_report(res)
-    print(body)
-
-    if SEND_ONLY_ON_SIGNAL and (not res["is_alert_trigger"]) and (not FORCE_SEND):
-        print("SEND_ONLY_ON_SIGNAL=true이며 특이 시그널이 없어 알림을 생략합니다.")
-        return
-
-    send_telegram(body)
-    send_email(subject, body)
-
-
-if __name__ == "__main__":
-    main()
