@@ -23,8 +23,8 @@ import pandas as pd
 TICKER = "005930"
 STOCK_NAME = "삼성전자"
 
-HOLDING_SHARES = int(os.getenv("HOLDING_SHARES", "192"))
-AVG_PRICE = int(os.getenv("AVG_PRICE", "209993"))
+HOLDING_SHARES = int(os.getenv("HOLDING_SHARES", "200"))
+AVG_PRICE = int(os.getenv("AVG_PRICE", "208447"))
 CORE_RATIO = float(os.getenv("CORE_RATIO", "0.70"))
 
 BUY_FLOOR_PRICE = int(os.getenv("BUY_FLOOR_PRICE", "170000"))
