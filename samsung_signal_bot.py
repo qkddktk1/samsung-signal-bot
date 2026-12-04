@@ -1,20 +1,20 @@
 """
-삼성전자(005930) 외국인 수급 기반 자동 매수/매도 시그널 알림 봇
-- 평일 장 마감 직후(15:40 KST) GitHub Actions 또는 로컬 스케줄러로 실행
-- 한국거래소(pykrx) 데이터 기반 종가, 20일 이동평균선, 외국인 누적 수급 자동 분석
+삼성전자(005930) 외국인 수급 기반 자동 매수/매도 시그널 알림 봇 (네이버 금융 버전)
+- KRX 로그인 없이 네이버 금융에서 종가, 20일 이평선, 외국인/기관 순매수 데이터를 자동 수집
 - 텔레그램(Telegram) 및 이메일(Gmail SMTP) 동시/선택 발송 지원
 """
 
 import os
 import sys
 import smtplib
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 from datetime import datetime, timedelta, timezone
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 import requests
 import pandas as pd
-from pykrx import stock
 
 # ==========================================
 # 1. 사용자 전략 파라미터 (필요 시 자유롭게 수정)
@@ -28,43 +28,115 @@ AVG_PRICE = int(os.getenv("AVG_PRICE", "209993"))
 CORE_RATIO = float(os.getenv("CORE_RATIO", "0.70"))
 
 # 시그널 기준 가격 및 수급 필터
-BUY_FLOOR_PRICE = int(os.getenv("BUY_FLOOR_PRICE", "170000"))          # 17만 원 이하 매수
-TRIM_TRIGGER_PRICE = int(os.getenv("TRIM_TRIGGER_PRICE", "250000"))    # 25만 원 이상 도달 시 수급 감시 가동
-CONSEC_SELL_DAYS = int(os.getenv("CONSEC_SELL_DAYS", "3"))             # 외국인 연속 순매도 일수 기준
-CUM_SELL_5D_THRESHOLD = int(os.getenv("CUM_SELL_5D", "-10000000"))     # 5일 누적 외국인 순매도(-1,000만 주)
-REENTRY_BUY_DAYS = int(os.getenv("REENTRY_BUY_DAYS", "3"))             # 재진입: 외국인 연속 순매수 일수
-REENTRY_CUM_5D_THRESHOLD = int(os.getenv("REENTRY_CUM_5D", "5000000")) # 재진입: 5일 누적 +500만 주
-HIGH_LOOKBACK_DAYS = int(os.getenv("HIGH_LOOKBACK_DAYS", "20"))        # 고점(25만 원) 도달 이력 확인 기간(거래일)
+BUY_FLOOR_PRICE = int(os.getenv("BUY_FLOOR_PRICE", "170000"))
+TRIM_TRIGGER_PRICE = int(os.getenv("TRIM_TRIGGER_PRICE", "250000"))
+CONSEC_SELL_DAYS = int(os.getenv("CONSEC_SELL_DAYS", "3"))
+CUM_SELL_5D_THRESHOLD = int(os.getenv("CUM_SELL_5D", "-10000000"))
+REENTRY_BUY_DAYS = int(os.getenv("REENTRY_BUY_DAYS", "3"))
+REENTRY_CUM_5D_THRESHOLD = int(os.getenv("REENTRY_CUM_5D", "5000000"))
+HIGH_LOOKBACK_DAYS = int(os.getenv("HIGH_LOOKBACK_DAYS", "20"))
 
 # 알림 발송 옵션
-# true: 매수/축소 시그널 발생 시에만 발송 / false: 매일 장 마감 요약 리포트 발송
 SEND_ONLY_ON_SIGNAL = os.getenv("SEND_ONLY_ON_SIGNAL", "false").lower() == "true"
 FORCE_SEND = os.getenv("FORCE_SEND", "false").lower() == "true"
 
 KST = timezone(timedelta(hours=9))
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/124.0.0.0 Safari/537.36"
+    )
+}
 
 
-def get_market_data(ticker: str, lookback_calendar_days: int = 70) -> pd.DataFrame:
-    """pykrx를 통해 최근 OHLCV 및 투자자별 순매수 수량 데이터를 수집하고 병합합니다."""
-    now_kst = datetime.now(KST)
-    end_str = now_kst.strftime("%Y%m%d")
-    start_str = (now_kst - timedelta(days=lookback_calendar_days)).strftime("%Y%m%d")
+class _TableParser(HTMLParser):
+    """추가 패키지 없이 네이버 금융 HTML 테이블 행을 추출하는 파서"""
+    def __init__(self):
+        super().__init__()
+        self.in_td = False
+        self.current_row = []
+        self.rows = []
+        self._buf = []
 
-    ohlcv = stock.get_market_ohlcv_by_date(start_str, end_str, ticker)
-    if ohlcv is None or ohlcv.empty:
-        raise RuntimeError("KRX OHLCV 데이터를 불러오지 못했습니다.")
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.current_row = []
+        elif tag == "td":
+            self.in_td = True
+            self._buf = []
 
-    # 투자자별 순매수 거래량(주) 조회
-    investor = stock.get_market_trading_volume_by_date(start_str, end_str, ticker)
-    if investor is None or investor.empty:
-        raise RuntimeError("KRX 투자자별 수급 데이터를 불러오지 못했습니다.")
+    def handle_endtag(self, tag):
+        if tag == "td" and self.in_td:
+            self.in_td = False
+            self.current_row.append("".join(self._buf).strip())
+        elif tag == "tr" and self.current_row:
+            self.rows.append(self.current_row)
 
-    df = ohlcv[["시가", "고가", "저가", "종가", "거래량"]].copy()
-    df["외국인"] = investor["외국인합계"] if "외국인합계" in investor.columns else investor.get("외국인", 0)
-    df["기관"] = investor["기관합계"] if "기관합계" in investor.columns else investor.get("기관", 0)
-    df["개인"] = investor["개인"] if "개인" in investor.columns else 0
+    def handle_data(self, data):
+        if self.in_td:
+            self._buf.append(data)
 
-    df = df.sort_index()
+
+def _to_int(text: str) -> int:
+    cleaned = text.replace(",", "").replace("+", "").strip()
+    return int(cleaned) if cleaned and cleaned != "-" else 0
+
+
+def get_market_data(ticker: str) -> pd.DataFrame:
+    """네이버 금융에서 최근 60거래일 OHLCV 및 외국인·기관 순매수 데이터를 수집합니다."""
+    # 1) 일별 시세 (OHLCV) 수집
+    ohlcv_url = f"https://fchart.stock.naver.com/sise.nhn?symbol={ticker}&timeframe=day&count=60&requestType=0"
+    resp = requests.get(ohlcv_url, headers=HEADERS, timeout=15)
+    resp.raise_for_status()
+
+    root = ET.fromstring(resp.text)
+    ohlcv_records = []
+    for item in root.findall(".//item"):
+        parts = item.attrib.get("data", "").split("|")
+        if len(parts) >= 6:
+            dt = pd.to_datetime(parts[0], format="%Y%m%d")
+            ohlcv_records.append({
+                "날짜": dt,
+                "시가": int(parts[1]),
+                "고가": int(parts[2]),
+                "저가": int(parts[3]),
+                "종가": int(parts[4]),
+                "거래량": int(parts[5]),
+            })
+
+    if not ohlcv_records:
+        raise RuntimeError("네이버 금융 일별 시세 데이터를 불러오지 못했습니다.")
+
+    df = pd.DataFrame(ohlcv_records).set_index("날짜").sort_index()
+
+    # 2) 외국인·기관 순매수량 수집 (최근 2페이지 = 약 40거래일)
+    flow_records = {}
+    for page in (1, 2):
+        flow_url = f"https://finance.naver.com/item/frgn.naver?code={ticker}&page={page}"
+        f_resp = requests.get(flow_url, headers=HEADERS, timeout=15)
+        f_resp.raise_for_status()
+
+        parser = _TableParser()
+        parser.feed(f_resp.text)
+
+        for row in parser.rows:
+            if len(row) >= 7 and len(row[0]) == 10 and row[0].count(".") == 2:
+                try:
+                    dt = pd.to_datetime(row[0], format="%Y.%m.%d")
+                    inst_net = _to_int(row[5])
+                    frgn_net = _to_int(row[6])
+                    flow_records[dt] = (frgn_net, inst_net)
+                except ValueError:
+                    continue
+
+    if not flow_records:
+        raise RuntimeError("네이버 금융 투자자별 수급 데이터를 불러오지 못했습니다.")
+
+    df["외국인"] = [flow_records.get(dt, (0, 0))[0] for dt in df.index]
+    df["기관"] = [flow_records.get(dt, (0, 0))[1] for dt in df.index]
+    df["개인"] = -(df["외국인"] + df["기관"])
+
     df["MA20"] = df["종가"].rolling(window=20).mean()
     df["외국인_5일누적"] = df["외국인"].rolling(window=5).sum()
     df["전일대비율"] = df["종가"].pct_change() * 100.0
@@ -72,7 +144,6 @@ def get_market_data(ticker: str, lookback_calendar_days: int = 70) -> pd.DataFra
 
 
 def count_consecutive_days(series: pd.Series, positive: bool) -> int:
-    """가장 최근 거래일부터 역산하여 연속 순매수(+) 또는 순매도(-) 일수를 계산합니다."""
     count = 0
     for val in reversed(series.tolist()):
         if positive and val > 0:
@@ -85,7 +156,6 @@ def count_consecutive_days(series: pd.Series, positive: bool) -> int:
 
 
 def evaluate_signal(df: pd.DataFrame) -> dict:
-    """수집된 데이터를 바탕으로 매수/관망/30% 축소/재진입 시그널을 판정합니다."""
     latest = df.iloc[-1]
     latest_date = df.index[-1]
 
@@ -105,7 +175,6 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
     recent_high = int(df["고가"].tail(HIGH_LOOKBACK_DAYS).max())
     reached_trim_zone = (close >= TRIM_TRIGGER_PRICE) or (recent_high >= TRIM_TRIGGER_PRICE)
 
-    # 1) 시그널 판정 로직
     signal_code = "HOLD"
     signal_title = "⚪ 관망 구간 (매도 봉인 / 100% 홀딩)"
     action_guide = (
@@ -154,7 +223,6 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
             "기존 100% 보유 중이라면 그대로 홀딩, 이전에 30% 축소했다면 재진입을 검토할 구간입니다."
         )
 
-    # 2) 보유 포트폴리오 현황 계산
     eval_amount = close * HOLDING_SHARES
     cost_amount = AVG_PRICE * HOLDING_SHARES
     profit_krw = eval_amount - cost_amount
@@ -188,9 +256,7 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
 
 
 def format_report(res: dict) -> tuple[str, str]:
-    """이메일 제목과 본문(텔레그램 겸용)을 생성합니다."""
     subject = f"[{STOCK_NAME} 시그널] {res['date']} {res['close']:,}원 ({res['change_pct']:+.2f}%) - {res['signal_code']}"
-
     streak_text = (
         f"순매수 {res['consec_buy']}일 연속"
         if res["consec_buy"] > 0
@@ -211,7 +277,7 @@ def format_report(res: dict) -> tuple[str, str]:
         f"• 외국인 당일: {res['foreign_1d']:+,}주\n"
         f"• 외국인 5일 누적: {res['foreign_5d']:+,}주\n"
         f"• 외국인 연속 흐름: {streak_text}\n"
-        f"• 기관 당일: {res['inst_1d']:+,}주 / 개인 당일: {res['retail_1d']:+,}주\n\n"
+        f"• 기관 당일: {res['inst_1d']:+,}주 / 개인(추정): {res['retail_1d']:+,}주\n\n"
         f"💼 내 포지션 ({HOLDING_SHARES}주 / 평단 {AVG_PRICE:,}원)\n"
         f"• 평가금액: {res['eval_amount']:,}원\n"
         f"• 평가손익: {res['profit_krw']:+,}원 ({res['profit_pct']:+.2f}%)\n"
@@ -267,7 +333,6 @@ def main() -> None:
     df = get_market_data(TICKER)
     latest_date_str = df.index[-1].strftime("%Y-%m-%d")
 
-    # 휴장일(공휴일/주말)에는 중복 발송 방지 (수동 테스트 시 FORCE_SEND=true로 우회 가능)
     if (latest_date_str != today_str) and (not FORCE_SEND):
         print(f"오늘은 휴장일이거나 데이터가 아직 갱신되지 않았습니다. (오늘: {today_str}, 최신: {latest_date_str})")
         sys.exit(0)
