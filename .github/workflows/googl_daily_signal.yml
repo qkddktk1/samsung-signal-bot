@@ -1,0 +1,40 @@
+name: Alphabet (GOOGL) Signal Bot
+
+on:
+  schedule:
+    # 미국 장 마감 후 자동 실행: 월~금 UTC 21:30 (= 한국시간 화~토 오전 06:30)
+    - cron: '30 21 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force_send:
+        description: '휴장일/시그널 무관하게 강제 테스트 발송 (true/false)'
+        required: false
+        default: 'true'
+
+jobs:
+  run-googl-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Alphabet Signal Bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+          SEND_ONLY_ON_SIGNAL: 'false'
+          FORCE_SEND: ${{ github.event.inputs.force_send || 'false' }}
+        run: python googl_signal_bot.py
