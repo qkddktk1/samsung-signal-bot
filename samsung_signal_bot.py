@@ -268,3 +268,126 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
     profit_krw = eval_amount - cost_amount
     profit_pct = (profit_krw / cost_amount * 100.0) if cost_amount > 0 else 0.0
     core_shares = int(round(HOLDING_SHARES * CORE_RATIO))
+    tactical_shares = HOLDING_SHARES - core_shares
+
+    return {
+        "date": latest_date.strftime("%Y-%m-%d"),
+        "close": close,
+        "change_pct": change_pct,
+        "ma20": ma20,
+        "ma20_gap_pct": ma20_gap_pct,
+        "foreign_1d": foreign_1d,
+        "inst_1d": inst_1d,
+        "retail_1d": retail_1d,
+        "foreign_5d": foreign_5d,
+        "consec_sell": consec_sell,
+        "consec_buy": consec_buy,
+        "recent_high": recent_high,
+        "signal_code": signal_code,
+        "signal_title": signal_title,
+        "action_guide": action_guide,
+        "is_alert_trigger": is_alert_trigger,
+        "eval_amount": eval_amount,
+        "profit_krw": profit_krw,
+        "profit_pct": profit_pct,
+        "core_shares": core_shares,
+        "tactical_shares": tactical_shares,
+    }
+
+
+def format_report(res: dict) -> tuple[str, str]:
+    subject = f"[{STOCK_NAME} 시그널] {res['date']} {res['close']:,}원 ({res['change_pct']:+.2f}%) - {res['signal_code']}"
+    streak_text = (
+        f"순매수 {res['consec_buy']}일 연속"
+        if res["consec_buy"] > 0
+        else f"순매도 {res['consec_sell']}일 연속"
+    )
+
+    body = (
+        f"📊 {STOCK_NAME}({TICKER}) 장 마감 수급 리포트 ({res['date']})\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"{res['signal_title']}\n\n"
+        f"💡 대응 가이드\n"
+        f"{res['action_guide']}\n\n"
+        f"📈 주가 및 기술적 지표\n"
+        f"• 종가: {res['close']:,}원 ({res['change_pct']:+.2f}%)\n"
+        f"• 20일 이평선: {res['ma20']:,.0f}원 (이격도 {res['ma20_gap_pct']:+.2f}%)\n"
+        f"• 최근 {HIGH_LOOKBACK_DAYS}일 최고가: {res['recent_high']:,}원\n\n"
+        f"🌍 수급 현황 (단위: 주)\n"
+        f"• 외국인 당일: {res['foreign_1d']:+,}주\n"
+        f"• 외국인 5일 누적: {res['foreign_5d']:+,}주\n"
+        f"• 외국인 연속 흐름: {streak_text}\n"
+        f"• 기관 당일: {res['inst_1d']:+,}주 / 개인(추정): {res['retail_1d']:+,}주\n\n"
+        f"💼 내 포지션 ({HOLDING_SHARES}주 / 평단 {AVG_PRICE:,}원)\n"
+        f"• 평가금액: {res['eval_amount']:,}원\n"
+        f"• 평가손익: {res['profit_krw']:+,}원 ({res['profit_pct']:+.2f}%)\n"
+        f"• 비중 분리: 코어 {res['core_shares']}주(70%) / 수급대응 {res['tactical_shares']}주(30%)\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"기준: 매수 ≤ {BUY_FLOOR_PRICE:,}원 | 축소감시 ≥ {TRIM_TRIGGER_PRICE:,}원"
+    )
+    return subject, body
+
+
+def send_telegram(message: str) -> None:
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("[Telegram] 환경변수 미설정으로 발송을 건너뜁니다.")
+        return
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = {"chat_id": chat_id, "text": message}
+    resp = requests.post(url, json=payload, timeout=15)
+    resp.raise_for_status()
+    print("[Telegram] 알림 발송 완료")
+
+
+def send_email(subject: str, body: str) -> None:
+    sender = os.getenv("EMAIL_SENDER", "").strip()
+    password = os.getenv("EMAIL_PASSWORD", "").strip()
+    receiver = os.getenv("EMAIL_RECEIVER", "").strip()
+    smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+
+    if not sender or not password or not receiver:
+        print("[Email] 환경변수 미설정으로 발송을 건너뜁니다.")
+        return
+
+    msg = MIMEMultipart()
+    msg["From"] = sender
+    msg["To"] = receiver
+    msg["Subject"] = subject
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    with smtplib.SMTP(smtp_server, smtp_port, timeout=20) as server:
+        server.starttls()
+        server.login(sender, password)
+        server.sendmail(sender, [receiver], msg.as_string())
+    print("[Email] 이메일 발송 완료")
+
+
+def main() -> None:
+    now_kst = datetime.now(KST)
+    today_str = now_kst.strftime("%Y-%m-%d")
+
+    df = get_market_data(TICKER)
+    latest_date_str = df.index[-1].strftime("%Y-%m-%d")
+
+    if (latest_date_str != today_str) and (not FORCE_SEND):
+        print(f"오늘은 휴장일이거나 데이터가 아직 갱신되지 않았습니다. (오늘: {today_str}, 최신: {latest_date_str})")
+        sys.exit(0)
+
+    res = evaluate_signal(df)
+    subject, body = format_report(res)
+    print(body)
+
+    if SEND_ONLY_ON_SIGNAL and (not res["is_alert_trigger"]) and (not FORCE_SEND):
+        print("SEND_ONLY_ON_SIGNAL=true이며 특이 시그널이 없어 알림을 생략합니다.")
+        return
+
+    send_telegram(body)
+    send_email(subject, body)
+
+
+if __name__ == "__main__":
+    main()
