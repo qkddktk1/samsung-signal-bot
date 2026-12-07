@@ -1,40 +1,57 @@
 name: Samsung Foreign Flow Signal Bot
 
 on:
-  schedule:
-    # 평일(월~금) 오후 3시 40분 KST (UTC 06:40) 자동 실행
-    - cron: '40 6 * * 1-5'
-  workflow_dispatch:
-    inputs:
-      force_send:
-        description: '휴장일/시그널 무관하게 강제 테스트 발송 (true/false)'
-        required: false
-        default: 'true'
+schedule:
+# 평일(월~금) 한국시간 오후 3시 40분 (UTC 06:40) 자동 실행
+- cron: "40 6 * * 1-5"
+workflow_dispatch:
+# Actions 탭에서 수동 실행(Run workflow) 시 즉시 테스트 가능
+
+봇이 생성한 dashboard_data.json을 저장소에 자동 푸시하기 위한 쓰기 권한
+
+permissions:
+contents: write
 
 jobs:
-  run-signal-bot:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+run-signal-bot:
+runs-on: ubuntu-latest
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+steps:
+  - name: 저장소 코드 체크아웃
+    uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+  - name: Python 환경 설정
+    uses: actions/setup-python@v5
+    with:
+      python-version: "3.11"
 
-      - name: Run Samsung Signal Bot
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
-          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-          SEND_ONLY_ON_SIGNAL: 'false'
-          FORCE_SEND: ${{ github.event.inputs.force_send || 'false' }}
-        run: python samsung_signal_bot.py
+  - name: 필수 라이브러리 설치
+    run: |
+      pip install --upgrade pip
+      pip install requests pandas
+
+  - name: 삼성전자 수급 봇 실행 및 dashboard_data.json 생성
+    env:
+      # 이메일 / 텔레그램 알림 시크릿
+      EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+      EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+      EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # 수동 실행(workflow_dispatch)일 때는 장중·휴일에도 즉시 갱신 및 발송
+      FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+    run: python samsung_signal_bot.py
+
+  - name: 대시보드 데이터(dashboard_data.json) 자동 커밋 및 푸시
+    run: |
+      if [ -f dashboard_data.json ]; then
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add dashboard_data.json
+        if ! git diff --cached --quiet; then
+          git commit -m "chore: update samsung dashboard_data.json"
+          git push
+        else
+          echo "변경된 데이터가 없어 커밋을 생략합니다."
+        fi
+      fi
