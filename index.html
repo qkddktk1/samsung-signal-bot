@@ -706,21 +706,21 @@
 
     const DEFAULT_PERIOD_BENCHMARKS = {
       "3m": {
-        foreignNet: 18500000,
-        foreignAvg: 189500,
-        instNet: 6400000,
-        instAvg: 194200,
-        retailNet: -24900000,
-        retailAvg: 201800,
+        foreignNet: -46332131,
+        foreignAvg: 194500,
+        instNet: 12073099,
+        instAvg: 228784,
+        retailNet: 34259032,
+        retailAvg: 232270,
         updatedAt: "기본 참고값",
       },
       "6m": {
-        foreignNet: 34200000,
-        foreignAvg: 181400,
-        instNet: 11800000,
-        instAvg: 186900,
-        retailNet: -46000000,
-        retailAvg: 196500,
+        foreignNet: -42999603,
+        foreignAvg: 223593,
+        instNet: 14479349,
+        instAvg: 233698,
+        retailNet: 28520254,
+        retailAvg: 235569,
         updatedAt: "기본 참고값",
       },
       "1y": {
@@ -733,7 +733,7 @@
         updatedAt: "장기 물림 매물대 참고값",
       },
       "anchored": {
-        highDate: "2026-07-15",
+        highDate: "2026-06-19",
         highPrice: 374500,
         foreignNet: -18200000,
         foreignAvg: 205400,
@@ -776,14 +776,14 @@
     };
 
     const SEED_RECORDS = [
-      { date: "2026-11-25", close: 181200, ma20: 186500, foreignNet: -6493147, instNet: -1137825, retailNet: 7446963 },
-      { date: "2026-11-26", close: 183500, ma20: 186900, foreignNet: -218219, instNet: 1944288, retailNet: -1697822 },
-      { date: "2026-11-27", close: 187400, ma20: 187500, foreignNet: 3480041, instNet: 476651, retailNet: -3915158 },
-      { date: "2026-11-30", close: 191800, ma20: 188400, foreignNet: 5325042, instNet: -1050190, retailNet: -4172339 },
-      { date: "2026-12-01", close: 194200, ma20: 189300, foreignNet: 3194658, instNet: -259984, retailNet: -2788603 },
-      { date: "2026-12-02", close: 195500, ma20: 190200, foreignNet: 1058446, instNet: 505683, retailNet: -1497907 },
-      { date: "2026-12-03", close: 201000, ma20: 191100, foreignNet: 1966214, instNet: 1541220, retailNet: -3312609 },
-      { date: "2026-12-04", close: 195500, ma20: 191780, foreignNet: 367506, instNet: 792000, retailNet: -1159506 },
+      { date: "2026-11-26", close: 183500, low: 171500, ma20: 186900, foreignNet: -218219, instNet: 1944288, retailNet: -1697822 },
+      { date: "2026-11-27", close: 187400, low: 179400, ma20: 187500, foreignNet: 3480041, instNet: 476651, retailNet: -3915158 },
+      { date: "2026-11-30", close: 191800, low: 191100, ma20: 188400, foreignNet: 5325042, instNet: -1050190, retailNet: -4172339 },
+      { date: "2026-12-01", close: 194800, low: 194800, ma20: 189300, foreignNet: 3194658, instNet: -259984, retailNet: -2788603 },
+      { date: "2026-12-02", close: 192000, low: 192000, ma20: 190200, foreignNet: 1058446, instNet: 505683, retailNet: -1497907 },
+      { date: "2026-12-03", close: 200500, low: 200500, ma20: 191100, foreignNet: 1966214, instNet: 1541220, retailNet: -3312609 },
+      { date: "2026-12-04", close: 188800, low: 188800, ma20: 191780, foreignNet: -2262327, instNet: 1753183, retailNet: 714660 },
+      { date: "2026-12-07", close: 185600, low: 183100, ma20: 191400, foreignNet: -1574800, instNet: 259000, retailNet: 1315800 },
     ];
 
     // ==========================================
@@ -991,38 +991,31 @@
 
         // 개인 포지션(수량·평단가·매수/축소가·추가매수예산)은 유지하고 시장·통계 데이터만 최신화
         const prevBudget = (settings.quantModel && settings.quantModel.addBudgetMan) || 1000;
-        const nextPartial = {};
         if (data.periodBenchmarks) {
-          nextPartial.periodBenchmarks = data.periodBenchmarks;
+          settings.periodBenchmarks = {
+            "3m": { ...DEFAULT_PERIOD_BENCHMARKS["3m"], ...(data.periodBenchmarks["3m"] || {}) },
+            "6m": { ...DEFAULT_PERIOD_BENCHMARKS["6m"], ...(data.periodBenchmarks["6m"] || {}) },
+            "1y": { ...DEFAULT_PERIOD_BENCHMARKS["1y"], ...(data.periodBenchmarks["1y"] || {}) },
+            "anchored": { ...DEFAULT_PERIOD_BENCHMARKS["anchored"], ...(data.periodBenchmarks["anchored"] || {}) },
+          };
         }
         if (data.foreignSellModel) {
-          nextPartial.foreignSellModel = data.foreignSellModel;
+          settings.foreignSellModel = { ...DEFAULT_FOREIGN_SELL_MODEL, ...data.foreignSellModel };
         }
         if (data.quantModel) {
-          nextPartial.quantModel = { ...data.quantModel, addBudgetMan: prevBudget };
+          settings.quantModel = { ...DEFAULT_QUANT_MODEL, ...data.quantModel, addBudgetMan: prevBudget };
         }
-
-        settings = mergeSettings({
-          ...settings,
-          ...nextPartial,
-          periodBenchmarks: nextPartial.periodBenchmarks
-            ? { ...settings.periodBenchmarks, ...nextPartial.periodBenchmarks }
-            : settings.periodBenchmarks,
-          foreignSellModel: nextPartial.foreignSellModel
-            ? { ...settings.foreignSellModel, ...nextPartial.foreignSellModel }
-            : settings.foreignSellModel,
-          quantModel: nextPartial.quantModel
-            ? { ...settings.quantModel, ...nextPartial.quantModel }
-            : settings.quantModel,
-        });
 
         saveLocalData();
         renderAll();
         setSyncStatus(`🤖 봇 자동 동기화 (${data.latestDate || "최신"})`);
-        if (isManual) showToast(`🤖 봇 최신 데이터(${data.latestDate})로 동기화되었습니다!`);
+        if (isManual) {
+          const fAvg = settings.periodBenchmarks["3m"]?.foreignAvg;
+          showToast(`🤖 봇 동기화 완료! (3개월 외국인 평단: ${fmt(fAvg)}원)`);
+        }
         return true;
       } catch (err) {
-        if (isManual) showToast("ℹ️ 봇 JSON 동기화는 GitHub Pages 배포 환경에서 동작합니다.");
+        if (isManual) showToast("⚠️ 봇 데이터 동기화 중 오류가 발생했습니다.");
         return false;
       }
     }
@@ -1031,471 +1024,362 @@
       loadLocalData();
       renderAll();
 
+      const botSynced = await syncFromBotJson(false);
+
+      const hasFirebaseConfig = typeof __firebase_config !== "undefined" && __firebase_config;
+      if (!hasFirebaseConfig) {
+        if (!botSynced) setSyncStatus("💾 브라우저 자동 저장 모드");
+        return;
+      }
+
       try {
-        if (typeof __app_id !== "undefined" && __app_id) {
-          appId = String(__app_id);
-        }
-        const cfg = typeof __firebase_config !== "undefined" && __firebase_config
-          ? (typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config)
-          : null;
-
-        if (!cfg || !cfg.apiKey) {
-          setSyncStatus("💾 브라우저 자동 저장 모드");
-          await syncFromBotJson(false);
-          return;
-        }
-
-        const app = initializeApp(cfg);
+        const firebaseConfig = JSON.parse(__firebase_config);
+        appId = typeof __app_id !== "undefined" ? __app_id : "samsung-signal-dashboard";
+        const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         db = getFirestore(app);
 
         if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUid = cred.user.uid;
+          await signInWithCustomToken(auth, __initial_auth_token);
         } else {
-          const cred = await signInAnonymously(auth);
-          currentUid = cred.user.uid;
+          await signInAnonymously(auth);
+        }
+
+        currentUid = auth.currentUser ? auth.currentUser.uid : null;
+        if (!currentUid) {
+          if (!botSynced) setSyncStatus("💾 브라우저 자동 저장 모드");
+          return;
         }
 
         useCloud = true;
+        if (!botSynced) setSyncStatus("☁️ 클라우드 실시간 동기화됨");
 
         const settingsRef = doc(db, "artifacts", appId, "users", currentUid, "samsung_dashboard", "settings");
-        const snap = await getDoc(settingsRef);
-        if (snap.exists()) {
-          settings = mergeSettings(snap.data());
+        const settingsSnap = await getDoc(settingsRef);
+        if (settingsSnap.exists() && !botSynced) {
+          settings = mergeSettings(settingsSnap.data());
         } else {
           await setDoc(settingsRef, settings);
         }
 
         const recordsCol = collection(db, "artifacts", appId, "users", currentUid, "samsung_records");
-        const existingRecs = await getDocs(recordsCol);
-        if (existingRecs.empty) {
-          for (const r of dailyRecords) {
-            await setDoc(doc(recordsCol, r.date), r);
+        const recordsSnap = await getDocs(recordsCol);
+        if (recordsSnap.empty) {
+          for (const rec of dailyRecords) {
+            await setDoc(doc(recordsCol, rec.date), rec);
           }
         }
 
-        onSnapshot(settingsRef, (docSnap) => {
-          if (docSnap.exists()) {
-            settings = mergeSettings(docSnap.data());
+        onSnapshot(settingsRef, (snap) => {
+          if (snap.exists() && !botSynced) {
+            settings = mergeSettings(snap.data());
             saveLocalData();
             renderAll();
           }
-        }, (err) => console.warn("설정 구독 오류:", err));
+        });
 
-        onSnapshot(recordsCol, (colSnap) => {
+        onSnapshot(recordsCol, (snapshot) => {
           const list = [];
-          colSnap.forEach((d) => list.push(d.data()));
-          if (list.length > 0) {
+          snapshot.forEach((docItem) => {
+            const d = docItem.data();
+            if (d && d.date) list.push(d);
+          });
+          if (list.length > 0 && !botSynced) {
             dailyRecords = list.sort((a, b) => a.date.localeCompare(b.date));
             saveLocalData();
             renderAll();
           }
-        }, (err) => console.warn("기록 구독 오류:", err));
-
-        setSyncStatus("☁️ 클라우드 영구 저장 연결됨");
-        await syncFromBotJson(false);
+        });
       } catch (err) {
-        console.warn("클라우드 초기화 건너뜀(로컬 저장 사용):", err);
+        console.warn("Firebase 연결 실패, 로컬 모드로 동작:", err);
         useCloud = false;
-        setSyncStatus("💾 브라우저 자동 저장 모드");
-        await syncFromBotJson(false);
+        if (!botSynced) setSyncStatus("💾 브라우저 자동 저장 모드");
       }
     }
 
     // ==========================================
-    // 4. 핵심 지표 및 시그널 계산 엔진
+    // 4. 주체별 추정 평단가 및 시그널 계산 엔진
     // ==========================================
-    function calculateMetrics() {
-      if (!dailyRecords || dailyRecords.length === 0) return null;
-      const sorted = [...dailyRecords].sort((a, b) => a.date.localeCompare(b.date));
-      const latest = sorted[sorted.length - 1];
-      const prev = sorted.length >= 2 ? sorted[sorted.length - 2] : null;
-
-      const close = Number(latest.close) || 0;
-      const ma20 = Number(latest.ma20) || close;
-      const changePct = prev && prev.close > 0 ? ((close - prev.close) / prev.close) * 100 : 0;
-      const ma20GapPct = ma20 > 0 ? ((close - ma20) / ma20) * 100 : 0;
-
-      const last5 = sorted.slice(-5);
-      const foreign5d = last5.reduce((s, r) => s + (Number(r.foreignNet) || 0), 0);
-
-      let consecBuy = 0;
-      let consecSell = 0;
-      for (let i = sorted.length - 1; i >= 0; i--) {
-        const f = Number(sorted[i].foreignNet) || 0;
-        if (f > 0 && consecSell === 0) consecBuy++;
-        else if (f < 0 && consecBuy === 0) consecSell++;
-        else break;
-      }
-
-      const recentHigh = Math.max(...sorted.slice(-20).map((r) => Number(r.close) || 0));
-      const reachedTrimZone = close >= settings.trimTrigger || recentHigh >= settings.trimTrigger;
-
-      const coreShares = Math.round(settings.holdingShares * settings.coreRatio);
-      const tacticalShares = settings.holdingShares - coreShares;
-
-      let signalCode = "HOLD";
-      let signalBadge = "⚪ 관망 구간";
-      let signalTitle = "매도 봉인 / 100% 홀딩";
-      let signalGuide = `현재가(${fmt(close)}원)는 ${fmt(settings.buyFloor)}~${fmt(settings.trimTrigger)}원 중립 구간입니다. 일일 노이즈에 흔들리지 말고 기존 포지션을 유지하세요.`;
-
-      if (close <= settings.buyFloor) {
-        signalCode = "BUY";
-        signalBadge = "🟢 매수 시그널";
-        signalTitle = `${fmt(settings.buyFloor)}원 이하 저가 분할 적립 구간`;
-        signalGuide = Number(latest.foreignNet) > 0
-          ? "목표 매수가 이하 진입 + 외국인 순매수 전환이 동반되었습니다. 분할 매수를 검토하세요."
-          : "목표 매수가 이하 구간입니다. 현금 여력 범위 내에서 2~3회 분할 집행을 권장합니다.";
-      } else if (reachedTrimZone && (consecSell >= 3 || foreign5d <= -10000000) && close < ma20) {
-        signalCode = "TRIM_30";
-        signalBadge = "🔴 30% 축소 시그널";
-        signalTitle = "고점 외국인 이탈 + 20일선 하향 돌파";
-        signalGuide = `축소 감시가(${fmt(settings.trimTrigger)}원) 도달 후 외국인 이탈과 20일선 이탈이 동시 충족되었습니다. 대응 물량 ${fmt(tacticalShares)}주(30%) 분할 매도 검토 (코어 ${fmt(coreShares)}주 유지).`;
-      } else if (reachedTrimZone) {
-        signalCode = "WATCH_HIGH";
-        signalBadge = "🟠 고점 감시 구간";
-        signalTitle = `${fmt(settings.trimTrigger)}원 이상 도달 / 수급 추적 중`;
-        signalGuide = "고점 감시 구간입니다. 아직 외국인 연속 이탈 및 20일선 하향 조건은 미충족이므로 추세를 즐기며 홀딩하세요.";
-      } else if (consecBuy >= 3 || foreign5d >= 5000000) {
-        signalCode = "REENTRY_REF";
-        signalBadge = "🟡 수급 강세 / 참고";
-        signalTitle = "외국인 강한 유입 (기존 보유자는 홀딩)";
-        signalGuide = `외국인 수급이 강하게 유입 중입니다(연속 ${consecBuy}일 매수 / 5일 누적 ${fmtSigned(foreign5d)}주). 기존 100% 보유 중이면 홀딩, 축소분 재진입 참고 구간입니다.`;
-      }
-
-      const evalAmount = close * settings.holdingShares;
-      const totalCost = settings.avgPrice * settings.holdingShares;
-      const profitKrw = evalAmount - totalCost;
-      const profitPct = totalCost > 0 ? (profitKrw / totalCost) * 100 : 0;
-
-      return {
-        latest,
-        close,
-        ma20,
-        changePct,
-        ma20GapPct,
-        foreign5d,
-        consecBuy,
-        consecSell,
-        coreShares,
-        tacticalShares,
-        signalCode,
-        signalBadge,
-        signalTitle,
-        signalGuide,
-        evalAmount,
-        totalCost,
-        profitKrw,
-        profitPct,
-      };
-    }
-
     function calculatePeriodAvgPrices(periodKey) {
-      let groups = [];
-      let title = "";
+      const myAvg = Number(settings.avgPrice) || 208447;
+      const myShares = Number(settings.holdingShares) || 200;
+
+      let periodTitle = "";
       let desc = "";
       let flowHeader = "";
       let avgHeader = "";
+      let groups = [];
 
       if (periodKey === "1m") {
-        const recent = [...dailyRecords].sort((a, b) => a.date.localeCompare(b.date)).slice(-20);
-        const startDate = recent.length ? recent[0].date : "-";
-        const endDate = recent.length ? recent[recent.length - 1].date : "-";
-        title = "📌 최근 1개월(20일) 주체별 추정 평단가 비교";
-        desc = `입력된 최근 ${recent.length}거래일 (${startDate} ~ ${endDate}) 자동 집계`;
+        const recent = dailyRecords.slice(-20);
+        const startDate = recent.length > 0 ? recent[0].date : "-";
+        const endDate = recent.length > 0 ? recent[recent.length - 1].date : "-";
+        periodTitle = "📌 최근 1개월(20일) 주체별 추정 평단가 비교";
+        desc = `최근 ${recent.length}거래일 (${startDate} ~ ${endDate}) 순매수일 (저가+종가)/2 가중평균`;
         flowHeader = "1개월 누적 수급";
         avgHeader = "1개월 추정 평단가";
 
         const defs = [
-          { label: "외국인", key: "foreignNet" },
-          { label: "기관", key: "instNet" },
-          { label: "개인", key: "retailNet" },
+          { key: "foreignNet", label: "외국인", color: "#3b82f6" },
+          { key: "instNet", label: "기관", color: "#f59e0b" },
+          { key: "retailNet", label: "개인", color: "#10b981" },
         ];
+
         groups = defs.map((d) => {
           let netSum = 0;
           let buyQty = 0;
           let buyAmt = 0;
           for (const r of recent) {
             const qty = Number(r[d.key]) || 0;
+            const closeVal = Number(r.close) || 0;
+            const lowVal = Number(r.low) > 0 ? Number(r.low) : closeVal * 0.99;
+            const basePrice = (lowVal + closeVal) / 2.0;
             netSum += qty;
-            if (qty > 0) {
-              const closeVal = Number(r.close) || 0;
-              // 일별 저가 데이터가 없으면 종가 대비 보수적 하단(99%)으로 대체
-              const lowVal = Number(r.low) > 0 ? Number(r.low) : closeVal * 0.99;
-              const lowCloseAvg = (lowVal + closeVal) / 2;
+            if (qty > 0 && basePrice > 0) {
               buyQty += qty;
-              buyAmt += qty * lowCloseAvg;
+              buyAmt += qty * basePrice;
             }
           }
           const estAvg = buyQty > 0 ? Math.round(buyAmt / buyQty) : null;
-          const diffKrw = estAvg !== null ? settings.avgPrice - estAvg : null;
+          const diffKrw = estAvg !== null ? myAvg - estAvg : null;
           const diffPct = estAvg !== null && estAvg > 0 ? (diffKrw / estAvg) * 100 : null;
-          return { label: d.label, netSum, estAvg, diffKrw, diffPct };
+          return { label: d.label, color: d.color, netSum, estAvg, diffKrw, diffPct };
         });
       } else {
-        const bm = (settings.periodBenchmarks && settings.periodBenchmarks[periodKey]) || DEFAULT_PERIOD_BENCHMARKS["3m"];
         const metaMap = {
           "3m": {
             title: "📌 최근 3개월(핵심) 주체별 추정 평단가 비교",
-            desc: `최근 60거래일 · 최근 매집 가중 반영 (${bm.updatedAt || "기준값"})`,
-            flowHeader: "3개월 누적 수급",
-            avgHeader: "3개월 추정 평단가",
+            flow: "3개월 누적 수급",
+            avg: "3개월 추정 평단가",
+            sub: (bm) => `최근 60거래일 기준 (${bm.updatedAt || "기준값"})`,
           },
           "6m": {
             title: "📌 최근 6개월(중장기) 주체별 추정 평단가 비교",
-            desc: `최근 120거래일 기준 (${bm.updatedAt || "기준값"})`,
-            flowHeader: "6개월 누적 수급",
-            avgHeader: "6개월 추정 평단가",
+            flow: "6개월 누적 수급",
+            avg: "6개월 추정 평단가",
+            sub: (bm) => `최근 120거래일 기준 (${bm.updatedAt || "기준값"})`,
           },
           "1y": {
             title: "📌 최근 1년(장기 매물대) 주체별 추정 평단가 비교",
-            desc: `최근 240거래일 장기 매물대 기준 (${bm.updatedAt || "기준값"})`,
-            flowHeader: "1년 누적 수급",
-            avgHeader: "1년 추정 평단가",
+            flow: "1년 누적 수급",
+            avg: "1년 추정 평단가",
+            sub: (bm) => `최근 240거래일 장기 본전 매물대 (${bm.updatedAt || "기준값"})`,
           },
           "anchored": {
-            title: "📌 52주 고점 이후(Anchored) 누적 평단가 비교",
-            desc: `고점 ${bm.highDate || "-"} (${fmt(bm.highPrice)}원) 이후 물타기 반영 (${bm.updatedAt || "기준값"})`,
-            flowHeader: "고점후 누적 수급",
-            avgHeader: "고점후 추정 평단가",
+            title: "📌 52주 고점 이후(Anchored) 누적 주체별 추정 평단가",
+            flow: "고점후 누적 수급",
+            avg: "고점후 누적 평단가",
+            sub: (bm) => {
+              const hd = bm.highDate || "2026-06-19";
+              const hp = Number(bm.highPrice) || 374500;
+              return `52주 고점(${hd} · ${fmt(hp)}원) 이후 물타기 반영 (${bm.updatedAt || "기준값"})`;
+            },
           },
         };
-        const meta = metaMap[periodKey] || metaMap["3m"];
-        title = meta.title;
-        desc = meta.desc;
-        flowHeader = meta.flowHeader;
-        avgHeader = meta.avgHeader;
 
-        const rawItems = [
-          { label: "외국인", netSum: Number(bm.foreignNet) || 0, estAvg: Number(bm.foreignAvg) || null },
-          { label: "기관", netSum: Number(bm.instNet) || 0, estAvg: Number(bm.instAvg) || null },
-          { label: "개인", netSum: Number(bm.retailNet) || 0, estAvg: Number(bm.retailAvg) || null },
+        const meta = metaMap[periodKey] || metaMap["3m"];
+        const bm = (settings.periodBenchmarks && settings.periodBenchmarks[periodKey]) || DEFAULT_PERIOD_BENCHMARKS["3m"];
+
+        periodTitle = meta.title;
+        desc = meta.sub(bm);
+        flowHeader = meta.flow;
+        avgHeader = meta.avg;
+
+        const defs = [
+          { label: "외국인", color: "#3b82f6", net: Number(bm.foreignNet) || 0, avg: Number(bm.foreignAvg) || 0 },
+          { label: "기관", color: "#f59e0b", net: Number(bm.instNet) || 0, avg: Number(bm.instAvg) || 0 },
+          { label: "개인", color: "#10b981", net: Number(bm.retailNet) || 0, avg: Number(bm.retailAvg) || 0 },
         ];
-        groups = rawItems.map((it) => {
-          const diffKrw = it.estAvg !== null ? settings.avgPrice - it.estAvg : null;
-          const diffPct = it.estAvg !== null && it.estAvg > 0 ? (diffKrw / it.estAvg) * 100 : null;
-          return { ...it, diffKrw, diffPct };
+
+        groups = defs.map((d) => {
+          const estAvg = d.avg > 0 ? Math.round(d.avg) : null;
+          const diffKrw = estAvg !== null ? myAvg - estAvg : null;
+          const diffPct = estAvg !== null && estAvg > 0 ? (diffKrw / estAvg) * 100 : null;
+          return { label: d.label, color: d.color, netSum: d.net, estAvg, diffKrw, diffPct };
         });
       }
 
-      const validItems = groups.filter((g) => g.estAvg !== null).map((g) => ({ name: g.label, price: g.estAvg }));
-      const allItems = [...validItems, { name: "나", price: settings.avgPrice }].sort((a, b) => a.price - b.price);
-      const myRank = allItems.findIndex((x) => x.name === "나") + 1;
+      const validItems = groups
+        .filter((g) => g.estAvg !== null)
+        .map((g) => ({ label: g.label, avg: g.estAvg, color: g.color, isMe: false }));
+
+      const allItems = [...validItems, { label: "나", avg: myAvg, color: "#6366f1", isMe: true }];
+      allItems.sort((a, b) => a.avg - b.avg);
+      const myRank = allItems.findIndex((item) => item.isMe) + 1;
       const totalCnt = allItems.length;
 
-      let minPrice = settings.avgPrice;
-      let maxPrice = settings.avgPrice;
+      let minVal = myAvg;
+      let maxVal = myAvg;
+      let minLabel = "-";
+      let maxLabel = "-";
       let posPct = 50;
-      let posDesc = "비교 가능한 수급 표본이 부족합니다.";
+      let posDesc = "";
 
       if (validItems.length > 0) {
-        const sortedValid = [...validItems].sort((a, b) => a.price - b.price);
-        const minObj = sortedValid[0];
-        const maxObj = sortedValid[sortedValid.length - 1];
-        minPrice = Math.min(minObj.price, settings.avgPrice);
-        maxPrice = Math.max(maxObj.price, settings.avgPrice);
+        const sortedValid = [...validItems].sort((a, b) => a.avg - b.avg);
+        minVal = sortedValid[0].avg;
+        minLabel = sortedValid[0].label;
+        maxVal = sortedValid[sortedValid.length - 1].avg;
+        maxLabel = sortedValid[sortedValid.length - 1].label;
 
-        if (settings.avgPrice < minObj.price) {
+        if (myAvg < minVal) {
           posPct = 0;
-          posDesc = `모든 수급 주체 평단가보다 하단입니다 (최저 ${minObj.name} 대비 ${fmtSigned(settings.avgPrice - minObj.price)}원, 가장 유리).`;
-        } else if (settings.avgPrice > maxObj.price) {
+          posDesc = `모든 수급 주체 평단가보다 하단입니다 (최저 ${minLabel} 대비 ${fmtSigned(myAvg - minVal)}원, 가장 유리).`;
+        } else if (myAvg > maxVal) {
           posPct = 100;
-          posDesc = `모든 수급 주체 평단가보다 상단입니다 (최고 ${maxObj.name} 대비 ${fmtSigned(settings.avgPrice - maxObj.price)}원).`;
-        } else if (maxObj.price > minObj.price) {
-          posPct = ((settings.avgPrice - minObj.price) / (maxObj.price - minObj.price)) * 100;
-          posDesc = `${minObj.name}(${fmt(minObj.price)}원) ~ ${maxObj.name}(${fmt(maxObj.price)}원) 구간의 하위 ${posPct.toFixed(1)}% 지점에 위치합니다.`;
+          posDesc = `모든 수급 주체 평단가보다 상단입니다 (최고 ${maxLabel} 대비 ${fmtSigned(myAvg - maxVal)}원).`;
+        } else if (maxVal > minVal) {
+          posPct = ((myAvg - minVal) / (maxVal - minVal)) * 100;
+          posDesc = `${minLabel}(${fmt(minVal)}원) ~ ${maxLabel}(${fmt(maxVal)}원) 구간의 하위 ${posPct.toFixed(1)}% 지점에 위치합니다.`;
         } else {
           posPct = 50;
-          posDesc = `수급 주체 평단가(${fmt(minObj.price)}원)와 동일한 수준입니다.`;
+          posDesc = `수급 주체 평단가(${fmt(minVal)}원)와 동일한 수준입니다.`;
         }
+      } else {
+        posDesc = "순매수 데이터가 부족하여 비교할 수 없습니다.";
       }
 
-      const rankingText = allItems.map((x) => `${x.name}(${fmt(x.price)}원)`).join(" < ");
-
+      const rankingText = allItems.map((it) => `${it.label}(${fmt(it.avg)}원)`).join(" < ");
       return {
         periodKey,
-        title,
+        periodTitle,
         desc,
         flowHeader,
         avgHeader,
         groups,
         allItems,
+        myAvg,
+        myShares,
         myRank,
         totalCnt,
-        minPrice,
-        maxPrice,
+        minVal,
+        maxVal,
+        minLabel,
+        maxLabel,
         posPct,
         posDesc,
         rankingText,
       };
     }
 
-    function calculateForeignSellPrediction(close) {
-      const bm3m = (settings.periodBenchmarks && settings.periodBenchmarks["3m"]) || DEFAULT_PERIOD_BENCHMARKS["3m"];
-      const model = settings.foreignSellModel || DEFAULT_FOREIGN_SELL_MODEL;
-      const frgnAvg3m = Number(bm3m.foreignAvg) || 0;
-      if (!frgnAvg3m || !close) return null;
-
-      const warnRet = Number(model.warnRetPct) || 8.5;
-      const mainRet = Number(model.mainRetPct) || 14.2;
-      const peakRet = Number(model.peakRetPct) || 21.5;
-      const sampleDays = Number(model.sampleDays) || 38;
-
-      const warnPrice = Math.round(frgnAvg3m * (1 + warnRet / 100));
-      const mainPrice = Math.round(frgnAvg3m * (1 + mainRet / 100));
-      const peakPrice = Math.round(frgnAvg3m * (1 + peakRet / 100));
-
-      const curFrgnRet = ((close - frgnAvg3m) / frgnAvg3m) * 100;
-      const gapToWarnPct = ((warnPrice - close) / close) * 100;
-      const gapToMainPct = ((mainPrice - close) / close) * 100;
-
-      let zoneStatus = "🟢 차익실현 구간 하단 (외국인 매도 압력 여유)";
-      let zoneClass = "bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200";
-      if (close >= mainPrice) {
-        zoneStatus = "🔴 집중 차익실현 구간 진입 (외국인 매도 출회 경계)";
-        zoneClass = "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200";
-      } else if (close >= warnPrice) {
-        zoneStatus = "🟠 1차 차익실현 경계 구간 (외국인 수급 전환 주시)";
-        zoneClass = "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200";
+    function countConsecutive(records, positive) {
+      let count = 0;
+      for (let i = records.length - 1; i >= 0; i--) {
+        const v = Number(records[i].foreignNet) || 0;
+        if (positive && v > 0) count++;
+        else if (!positive && v < 0) count++;
+        else break;
       }
-
-      return {
-        frgnAvg3m,
-        curFrgnRet,
-        warnRet,
-        mainRet,
-        peakRet,
-        sampleDays,
-        warnPrice,
-        mainPrice,
-        peakPrice,
-        gapToWarnPct,
-        gapToMainPct,
-        zoneStatus,
-        zoneClass,
-        updatedAt: model.updatedAt || "기준값",
-      };
+      return count;
     }
 
-    function calculateQuantAndSimulation(m, sellPred) {
-      if (!m) return null;
-      const qm = settings.quantModel || DEFAULT_QUANT_MODEL;
+    function evaluateDashboard() {
+      const sorted = [...dailyRecords].sort((a, b) => a.date.localeCompare(b.date));
+      const latest = sorted[sorted.length - 1] || SEED_RECORDS[SEED_RECORDS.length - 1];
+      const prev = sorted.length >= 2 ? sorted[sorted.length - 2] : null;
 
-      const isAboveMa20 = m.close >= m.ma20;
-      const isFrgnBuy = m.foreign5d >= 0;
-      let regimeLabel = "20일선 하회 + 외국인 5일 순매도 (추세 약세·수급 이탈)";
-      if (isAboveMa20 && isFrgnBuy) {
-        regimeLabel = "20일선 상회 + 외국인 5일 순매수 (추세·수급 동반 강세)";
-      } else if (isAboveMa20 && !isFrgnBuy) {
-        regimeLabel = "20일선 상회 + 외국인 5일 순매도 (고점권 차익실현 경계)";
-      } else if (!isAboveMa20 && isFrgnBuy) {
-        regimeLabel = "20일선 하회 + 외국인 5일 순매수 (저가 매집·반등 시도)";
+      const close = Number(latest.close);
+      const ma20 = Number(latest.ma20) || close;
+      const changePct = prev && prev.close > 0 ? ((close - prev.close) / prev.close) * 100 : 0;
+      const ma20GapPct = ma20 > 0 ? ((close - ma20) / ma20) * 100 : 0;
+
+      const foreign1d = Number(latest.foreignNet) || 0;
+      const inst1d = Number(latest.instNet) || 0;
+      const retail1d = Number(latest.retailNet) || 0;
+
+      const last5 = sorted.slice(-5);
+      const foreign5d = last5.reduce((acc, r) => acc + (Number(r.foreignNet) || 0), 0);
+
+      const consecSell = countConsecutive(sorted, false);
+      const consecBuy = countConsecutive(sorted, true);
+
+      const last20 = sorted.slice(-20);
+      const recentHigh = last20.reduce((mx, r) => Math.max(mx, Number(r.close) || 0), close);
+
+      const buyFloor = Number(settings.buyFloor);
+      const trimTrigger = Number(settings.trimTrigger);
+      const holdingShares = Number(settings.holdingShares);
+      const avgPrice = Number(settings.avgPrice);
+      const coreRatio = Number(settings.coreRatio) || 0.7;
+
+      const reachedTrimZone = close >= trimTrigger || recentHigh >= trimTrigger;
+      const coreShares = Math.round(holdingShares * coreRatio);
+      const tacticalShares = holdingShares - coreShares;
+
+      let signalCode = "HOLD";
+      let signalBadge = "⚪ 관망 / 홀딩 구간";
+      let signalTitle = "매도 봉인 — 기존 100% 홀딩 유지";
+      let signalGuide = `현재가(${fmt(close)}원)는 ${fmt(buyFloor)}~${fmt(trimTrigger)}원 중립 구간입니다. 일일 외국인 수급 노이즈에 흔들리지 말고 포지션을 유지하세요.`;
+
+      if (close <= buyFloor) {
+        signalCode = "BUY";
+        signalBadge = "🟢 매수 시그널";
+        signalTitle = `${fmt(buyFloor)}원 이하 저가 분할 매수 구간`;
+        const flowHint =
+          foreign1d > 0
+            ? "외국인이 순매수로 전환되어 단기 바닥 신호가 동반되었습니다."
+            : prev && foreign1d > Number(prev.foreignNet)
+            ? "외국인 매도 강도가 전일 대비 둔화되는 흐름입니다."
+            : "외국인 매도세가 이어지고 있으므로 장 마감 부근 분할 집행을 권장합니다.";
+        signalGuide = `예산 범위 내 분할 매수 개시. ${flowHint}`;
+      } else if (reachedTrimZone && (consecSell >= 3 || foreign5d <= -10000000) && close < ma20) {
+        signalCode = "TRIM_30";
+        signalBadge = "🔴 30% 축소 시그널";
+        signalTitle = `고점 수급 이탈 + 20일선 하향 돌파 (${tacticalShares}주 축소 검토)`;
+        signalGuide = `${fmt(trimTrigger)}원 이상 도달 후 외국인 이탈(연속 ${consecSell}일 매도 / 5일 누적 ${fmtSigned(foreign5d)}주)과 20일선(${fmt(ma20)}원) 이탈이 동시 충족되었습니다. 대응 물량 ${tacticalShares}주(30%) 분할 매도 검토 (코어 ${coreShares}주 유지).`;
+      } else if (reachedTrimZone) {
+        signalCode = "WATCH_HIGH";
+        signalBadge = "🟠 고점 감시 구간";
+        signalTitle = `${fmt(trimTrigger)}원 이상 도달 — 수급 이탈 여부 추적 중`;
+        signalGuide = `고점 감시 구간에 진입했습니다. 아직 축소 조건(외국인 3일 연속 매도 또는 5일 누적 -1,000만 주 + 20일선 이탈)은 미충족이므로 추세를 즐기며 홀딩하세요.`;
+      } else if (consecBuy >= 3 || foreign5d >= 5000000) {
+        signalCode = "REENTRY_REF";
+        signalBadge = "🟡 수급 강세 / 재진입 참고";
+        signalTitle = "외국인 연속 순매수 유입 — 기존 보유자 홀딩";
+        signalGuide = `외국인 수급이 강하게 유입 중입니다(연속 ${consecBuy}일 매수 / 5일 누적 ${fmtSigned(foreign5d)}주). 기존 100% 보유 중이라면 그대로 홀딩, 이전에 30% 축소했다면 재진입을 검토할 구간입니다.`;
       }
 
-      let atrPct = Number(qm.atrPct) || 0;
-      if (atrPct <= 0) {
-        const recent = dailyRecords.slice(-15);
-        const absMoves = [];
-        for (let i = 1; i < recent.length; i++) {
-          if (recent[i - 1].close > 0) {
-            absMoves.push(Math.abs(((recent[i].close - recent[i - 1].close) / recent[i - 1].close) * 100));
-          }
-        }
-        atrPct = absMoves.length > 0
-          ? absMoves.reduce((s, v) => s + v, 0) / absMoves.length
-          : 2.35;
-      }
-      const atrKrw = Math.round(m.close * (atrPct / 100));
-      const band5dPct = atrPct * Math.sqrt(5);
-      const band5dKrw = Math.round(m.close * (band5dPct / 100));
-      const range5dLow = Math.max(0, m.close - band5dKrw);
-      const range5dHigh = m.close + band5dKrw;
-
-      const fList = dailyRecords.slice(-20).map((r) => Number(r.foreignNet) || 0);
-      let zScore = 0;
-      if (fList.length >= 2) {
-        const mean = fList.reduce((s, v) => s + v, 0) / fList.length;
-        const variance = fList.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / fList.length;
-        const std = Math.sqrt(variance);
-        if (std > 0) {
-          zScore = (m.latest.foreignNet - mean) / std;
-        }
-      }
-      let zLabel = `통상 범위 (${zScore >= 0 ? "+" : ""}${zScore.toFixed(2)}σ)`;
-      if (zScore >= 1.5) zLabel = `강한 매집 이상치 (+${zScore.toFixed(2)}σ)`;
-      else if (zScore <= -1.5) zLabel = `강한 이탈 이상치 (${zScore.toFixed(2)}σ)`;
-
-      const addBudgetMan = Math.max(100, Number(qm.addBudgetMan) || 1000);
-      const addBudgetKrw = addBudgetMan * 10000;
-      const addShares = Math.floor(addBudgetKrw / Math.max(1, settings.buyFloor));
-      const newTotalShares = settings.holdingShares + addShares;
-      const newAvgPrice = Math.round(
-        (settings.holdingShares * settings.avgPrice + addShares * settings.buyFloor) / Math.max(1, newTotalShares)
-      );
-      const avgReduction = settings.avgPrice - newAvgPrice;
-
-      const trimCashTarget = m.tacticalShares * settings.trimTrigger;
-      const trimProfitTarget = m.tacticalShares * (settings.trimTrigger - settings.avgPrice);
-
-      const warnPrice = sellPred ? sellPred.warnPrice : null;
-      const trimCashWarn = warnPrice ? m.tacticalShares * warnPrice : null;
-      const trimProfitWarn = warnPrice ? m.tacticalShares * (warnPrice - settings.avgPrice) : null;
+      const evalAmount = close * holdingShares;
+      const costAmount = avgPrice * holdingShares;
+      const profitKrw = evalAmount - costAmount;
+      const profitPct = costAmount > 0 ? (profitKrw / costAmount) * 100 : 0;
 
       return {
-        regimeLabel,
-        sampleCnt: Number(qm.sampleCnt) || 0,
-        win5d: Number(qm.win5d) || 0,
-        avg5d: Number(qm.avg5d) || 0,
-        win20d: Number(qm.win20d) || 0,
-        avg20d: Number(qm.avg20d) || 0,
-        atrPct,
-        atrKrw,
-        band5dPct,
-        range5dLow,
-        range5dHigh,
-        zScore,
-        zLabel,
-        addBudgetMan,
-        addShares,
-        newTotalShares,
-        newAvgPrice,
-        avgReduction,
-        tacticalShares: m.tacticalShares,
-        coreShares: m.coreShares,
-        trimCashTarget,
-        trimProfitTarget,
-        warnPrice,
-        trimCashWarn,
-        trimProfitWarn,
+        sorted,
+        latest,
+        close,
+        ma20,
+        changePct,
+        ma20GapPct,
+        foreign1d,
+        inst1d,
+        retail1d,
+        foreign5d,
+        consecSell,
+        consecBuy,
+        recentHigh,
+        signalCode,
+        signalBadge,
+        signalTitle,
+        signalGuide,
+        evalAmount,
+        costAmount,
+        profitKrw,
+        profitPct,
+        coreShares,
+        tacticalShares,
       };
     }
 
     // ==========================================
-    // 5. UI 렌더링
+    // 5. UI 렌더링 함수
     // ==========================================
-    function renderAll() {
-      const m = calculateMetrics();
-      const periodData = calculatePeriodAvgPrices(activePeriod);
-      const sellPred = m ? calculateForeignSellPrediction(m.close) : null;
-      const quantSim = calculateQuantAndSimulation(m, sellPred);
-      renderPeriodTabsUI();
-      renderMonthlyAvgComparison(periodData);
-      renderForeignSellPrediction(sellPred);
-      renderQuantAndSimulation(quantSim);
-      renderSignalAndPortfolio(m, periodData, sellPred, quantSim);
-      renderTable();
-      renderCharts();
-    }
-
-    function renderPeriodTabsUI() {
+    function renderPeriodComparisonSection() {
       document.querySelectorAll(".period-tab-btn").forEach((btn) => {
         const isActive = btn.dataset.period === activePeriod;
-        btn.className = `period-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-          isActive
-            ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-        }`;
+        btn.className = isActive
+          ? "period-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-blue-600 text-white shadow-sm"
+          : "period-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60";
       });
 
       const editBtn = document.getElementById("togglePeriodEditBtn");
@@ -1506,309 +1390,381 @@
       } else {
         editBtn.classList.remove("hidden");
       }
-    }
 
-    function renderMonthlyAvgComparison(p) {
-      if (!p) return;
-      document.getElementById("periodSectionTitle").textContent = p.title;
-      document.getElementById("monthlyPeriodDesc").textContent = p.desc;
-      document.getElementById("periodFlowHeader").textContent = p.flowHeader;
-      document.getElementById("periodAvgHeader").textContent = p.avgHeader;
-      document.getElementById("myRankBadge").textContent = `유리 순위 ${p.myRank} / ${p.totalCnt}위`;
-      document.getElementById("myPosPctBadge").textContent = `하위 ${p.posPct.toFixed(1)}% 위치`;
-      document.getElementById("myPosDesc").textContent = p.posDesc;
-      document.getElementById("myRankingText").textContent = `• 낮은 순(유리): ${p.rankingText}`;
+      const data = calculatePeriodAvgPrices(activePeriod);
+
+      document.getElementById("periodSectionTitle").textContent = data.periodTitle;
+      document.getElementById("monthlyPeriodDesc").textContent = data.desc;
+      document.getElementById("periodFlowHeader").textContent = data.flowHeader;
+      document.getElementById("periodAvgHeader").textContent = data.avgHeader;
+      document.getElementById("myRankBadge").textContent = `유리 순위 ${data.myRank} / ${data.totalCnt}위`;
 
       const tbody = document.getElementById("monthlyAvgTableBody");
-      const rowsHtml = p.groups.map((g) => {
-        const flowCls = g.netSum >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
-        const diffCls = g.diffKrw === null
-          ? "text-slate-400"
-          : (g.diffKrw > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400");
-        const avgStr = g.estAvg !== null ? `${fmt(g.estAvg)}원` : "순매수 없음";
-        const diffStr = g.diffKrw !== null ? `${fmtSigned(g.diffKrw)}원 (${fmtPct(g.diffPct)})` : "-";
-        return `
-          <tr>
-            <td class="py-2.5 pr-2 font-bold text-slate-800 dark:text-slate-200">${g.label}</td>
-            <td class="py-2.5 px-2 text-right font-semibold ${flowCls}">${fmtSigned(g.netSum)}주</td>
-            <td class="py-2.5 px-2 text-right font-extrabold text-slate-900 dark:text-white">${avgStr}</td>
-            <td class="py-2.5 pl-2 text-right font-bold ${diffCls}">${diffStr}</td>
-          </tr>
-        `;
-      }).join("");
+      const groupRows = data.groups
+        .map((g) => {
+          const flowColor = g.netSum >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
+          const avgText = g.estAvg !== null ? `${fmt(g.estAvg)}원` : "순매수 없음";
+          let diffHtml = `<span class="text-slate-400">-</span>`;
+          if (g.diffKrw !== null) {
+            const diffColor = g.diffKrw > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
+            diffHtml = `<span class="font-bold ${diffColor}">${fmtSigned(g.diffKrw)}원 (${fmtPct(g.diffPct)})</span>`;
+          }
+          return `
+            <tr>
+              <td class="py-2.5 pr-2 font-bold text-slate-800 dark:text-slate-200">${g.label}</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${flowColor}">${fmtSigned(g.netSum)}주</td>
+              <td class="py-2.5 px-2 text-right font-bold text-slate-900 dark:text-slate-100">${avgText}</td>
+              <td class="py-2.5 pl-2 text-right">${diffHtml}</td>
+            </tr>
+          `;
+        })
+        .join("");
 
-      const myRowHtml = `
-        <tr class="bg-blue-50/80 dark:bg-blue-950/35">
-          <td class="py-2.5 pr-2 font-extrabold text-blue-700 dark:text-blue-300 rounded-l-lg">나 (보유)</td>
-          <td class="py-2.5 px-2 text-right font-bold text-slate-700 dark:text-slate-300">${fmt(settings.holdingShares)}주</td>
-          <td class="py-2.5 px-2 text-right font-extrabold text-blue-700 dark:text-blue-300">${fmt(settings.avgPrice)}원</td>
-          <td class="py-2.5 pl-2 text-right font-extrabold text-blue-700 dark:text-blue-300 rounded-r-lg">기준 (${p.myRank}/${p.totalCnt}위)</td>
+      const myRow = `
+        <tr class="bg-blue-50/70 dark:bg-blue-950/30">
+          <td class="py-2.5 pr-2 font-extrabold text-blue-700 dark:text-blue-300">나 (보유)</td>
+          <td class="py-2.5 px-2 text-right font-bold text-slate-700 dark:text-slate-200">${fmt(data.myShares)}주</td>
+          <td class="py-2.5 px-2 text-right font-extrabold text-blue-700 dark:text-blue-300">${fmt(data.myAvg)}원</td>
+          <td class="py-2.5 pl-2 text-right font-extrabold text-blue-700 dark:text-blue-300">기준 (${data.myRank}/${data.totalCnt}위)</td>
         </tr>
       `;
-      tbody.innerHTML = rowsHtml + myRowHtml;
+      tbody.innerHTML = groupRows + myRow;
 
-      const markersEl = document.getElementById("spectrumMarkers");
-      const span = Math.max(1, p.maxPrice - p.minPrice);
-      const colorMap = {
-        "외국인": "bg-sky-500 text-sky-700 dark:text-sky-300",
-        "기관": "bg-amber-500 text-amber-700 dark:text-amber-300",
-        "개인": "bg-emerald-500 text-emerald-700 dark:text-emerald-300",
-        "나": "bg-blue-600 text-blue-700 dark:text-blue-300",
-      };
+      document.getElementById("myPosPctBadge").textContent =
+        data.posPct <= 0 ? "최하단 (가장 유리)" : data.posPct >= 100 ? "최상단 (가장 높음)" : `하위 ${data.posPct.toFixed(1)}% 위치`;
+      document.getElementById("myPosDesc").textContent = data.posDesc;
+      document.getElementById("myRankingText").textContent = `• 낮은 순(유리): ${data.rankingText}`;
 
-      markersEl.innerHTML = p.allItems.map((item, idx) => {
-        const leftPct = p.maxPrice === p.minPrice
-          ? 50
-          : Math.max(4, Math.min(96, ((item.price - p.minPrice) / span) * 100));
-        const isMe = item.name === "나";
-        const dotColor = (colorMap[item.name] || "bg-slate-500").split(" ")[0];
-        const isTop = isMe || idx % 2 === 0;
-        return `
-          <div class="absolute -translate-x-1/2 flex flex-col items-center" style="left: ${leftPct.toFixed(1)}%; top: 0; bottom: 0;">
-            ${isTop ? `<span class="text-[10px] font-extrabold whitespace-nowrap px-1.5 py-0.5 rounded ${isMe ? "bg-blue-600 text-white shadow-sm" : "bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"}">${item.name} ${(item.price / 10000).toFixed(1)}만</span>` : `<span class="h-5"></span>`}
-            <div class="w-3.5 h-3.5 rounded-full ${dotColor} border-2 border-white dark:border-slate-900 shadow mt-2 ${isMe ? "scale-125 ring-2 ring-blue-500/40" : ""}"></div>
-            ${!isTop ? `<span class="text-[10px] font-bold whitespace-nowrap px-1.5 py-0.5 rounded mt-1 bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">${item.name} ${(item.price / 10000).toFixed(1)}만</span>` : ""}
-          </div>
-        `;
-      }).join("");
+      const markersContainer = document.getElementById("spectrumMarkers");
+      const allPrices = data.allItems.map((i) => i.avg);
+      const specMin = Math.min(...allPrices);
+      const specMax = Math.max(...allPrices);
+      const specSpan = Math.max(1, specMax - specMin);
+
+      markersContainer.innerHTML = data.allItems
+        .map((item, idx) => {
+          const pct = specMax === specMin ? 50 : ((item.avg - specMin) / specSpan) * 100;
+          const clampedPct = Math.max(4, Math.min(96, pct));
+          const isTop = idx % 2 === 0;
+          const manText = `${(item.avg / 10000).toFixed(1)}만`;
+
+          if (item.isMe) {
+            return `
+              <div class="absolute top-[25px] -translate-x-1/2 flex flex-col items-center z-20" style="left: ${clampedPct}%;">
+                <div class="w-4 h-4 rounded-full bg-blue-600 border-2 border-white dark:border-slate-900 shadow ring-2 ring-blue-500/40"></div>
+              </div>
+              <div class="absolute ${isTop ? "top-0.5" : "bottom-0.5"} -translate-x-1/2 px-1.5 py-0.5 rounded bg-blue-600 text-white text-[10px] font-extrabold whitespace-nowrap shadow-sm z-20" style="left: ${clampedPct}%;">
+                나 ${manText}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="absolute top-[27px] -translate-x-1/2 z-10" style="left: ${clampedPct}%;">
+              <div class="w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 shadow" style="background-color: ${item.color};"></div>
+            </div>
+            <div class="absolute ${isTop ? "top-0.5" : "bottom-0.5"} -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-800/90 dark:bg-slate-700 text-white text-[10px] font-bold whitespace-nowrap" style="left: ${clampedPct}%;">
+              ${item.label} ${manText}
+            </div>
+          `;
+        })
+        .join("");
+
+      return data;
     }
 
-    function renderForeignSellPrediction(sp) {
-      if (!sp) return;
-      document.getElementById("fspSubtitle").textContent =
-        `최근 1년 외국인 주요 매도일(${sp.sampleDays}일) 패턴 → 현재 3개월 평단(${fmt(sp.frgnAvg3m)}원) 대입`;
-      const banner = document.getElementById("fspZoneBanner");
-      banner.className = `rounded-xl p-3 border text-xs font-bold space-y-1 ${sp.zoneClass}`;
-      document.getElementById("fspZoneStatus").textContent = sp.zoneStatus;
-      document.getElementById("fspCurRet").textContent =
-        `현재 외국인 3개월 평단 대비 평가수익률: ${fmtPct(sp.curFrgnRet)}`;
+    function renderForeignSellPredSection(state) {
+      const bm3 = (settings.periodBenchmarks && settings.periodBenchmarks["3m"]) || DEFAULT_PERIOD_BENCHMARKS["3m"];
+      const model = settings.foreignSellModel || DEFAULT_FOREIGN_SELL_MODEL;
+      const frgnAvg3m = Number(bm3.foreignAvg) || 0;
+      const close = state.close;
 
-      document.getElementById("fspWarnPrice").textContent = `${fmt(sp.warnPrice)}원`;
-      document.getElementById("fspWarnSub").textContent = `평단 +${sp.warnRet.toFixed(1)}% (현재가 ${fmtPct(sp.gapToWarnPct)})`;
-      document.getElementById("fspMainPrice").textContent = `${fmt(sp.mainPrice)}원`;
-      document.getElementById("fspMainSub").textContent = `평단 +${sp.mainRet.toFixed(1)}% (현재가 ${fmtPct(sp.gapToMainPct)})`;
-      document.getElementById("fspPeakPrice").textContent = `${fmt(sp.peakPrice)}원`;
-      document.getElementById("fspPeakSub").textContent = `평단 +${sp.peakRet.toFixed(1)}%`;
-    }
+      const warnRet = Number(model.warnRetPct) || 8.5;
+      const mainRet = Number(model.mainRetPct) || 14.2;
+      const peakRet = Number(model.peakRetPct) || 21.5;
+      const sampleDays = Number(model.sampleDays) || 38;
 
-    function renderQuantAndSimulation(q) {
-      if (!q) return;
-      document.getElementById("quantRegimeDesc").textContent =
-        `현재 국면: ${q.regimeLabel} (1년 유사 표본 ${q.sampleCnt}회)`;
-
-      const s5 = document.getElementById("quant5dStat");
-      s5.textContent = `상승 ${q.win5d.toFixed(1)}% (${fmtPct(q.avg5d)})`;
-      s5.className = `text-xs sm:text-sm font-extrabold mt-0.5 ${
-        q.avg5d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"
-      }`;
-
-      const s20 = document.getElementById("quant20dStat");
-      s20.textContent = `상승 ${q.win20d.toFixed(1)}% (${fmtPct(q.avg20d)})`;
-      s20.className = `text-xs sm:text-sm font-extrabold mt-0.5 ${
-        q.avg20d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"
-      }`;
-
-      document.getElementById("quantAtrText").textContent = `±${q.atrPct.toFixed(2)}% (약 ±${fmt(q.atrKrw)}원)`;
-      document.getElementById("quantZBadge").textContent = `외국인 ${q.zLabel}`;
-      document.getElementById("quantRangeText").textContent =
-        `${fmt(q.range5dLow)}원 ~ ${fmt(q.range5dHigh)}원 (±${q.band5dPct.toFixed(1)}%)`;
-
-      const budgetInput = document.getElementById("simAddBudgetInput");
-      if (document.activeElement !== budgetInput) {
-        budgetInput.value = q.addBudgetMan;
+      if (frgnAvg3m <= 0) {
+        document.getElementById("fspZoneStatus").textContent = "외국인 3개월 평단가 데이터 없음";
+        return null;
       }
 
-      document.getElementById("simBuyLabel").textContent =
-        `하락 시(${fmt(settings.buyFloor)}원) ${fmt(q.addBudgetMan)}만 원(${q.addShares}주) 추가 매수`;
-      document.getElementById("simBuyResult").textContent =
-        `총 ${fmt(q.newTotalShares)}주 / 평단 ${fmt(q.newAvgPrice)}원 (${fmtSigned(-q.avgReduction)}원)`;
+      const warnPrice = Math.round(frgnAvg3m * (1 + warnRet / 100));
+      const mainPrice = Math.round(frgnAvg3m * (1 + mainRet / 100));
+      const peakPrice = Math.round(frgnAvg3m * (1 + peakRet / 100));
+      const curFrgnRet = ((close - frgnAvg3m) / frgnAvg3m) * 100;
 
+      const gapWarnPct = ((warnPrice - close) / close) * 100;
+      const gapMainPct = ((mainPrice - close) / close) * 100;
+
+      document.getElementById("fspSubtitle").textContent =
+        `최근 1년 외국인 주요 매도일(${sampleDays}일) 패턴 → 현재 3개월 평단(${fmt(frgnAvg3m)}원) 대입`;
+
+      const banner = document.getElementById("fspZoneBanner");
+      const statusEl = document.getElementById("fspZoneStatus");
+      if (close >= mainPrice) {
+        banner.className = "rounded-xl p-3 border text-xs font-bold space-y-1 bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200";
+        statusEl.textContent = "🔴 집중 차익실현 구간 진입 (외국인 매도 출회 경계)";
+      } else if (close >= warnPrice) {
+        banner.className = "rounded-xl p-3 border text-xs font-bold space-y-1 bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200";
+        statusEl.textContent = "🟠 1차 차익실현 경계 구간 (외국인 수급 전환 주시)";
+      } else {
+        banner.className = "rounded-xl p-3 border text-xs font-bold space-y-1 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200";
+        statusEl.textContent = "🟢 차익실현 구간 하단 (외국인 매도 압력 여유)";
+      }
+
+      document.getElementById("fspCurRet").textContent =
+        `현재 외국인 3개월 평단 대비 평가수익률: ${fmtPct(curFrgnRet)}`;
+
+      document.getElementById("fspWarnPrice").textContent = `${fmt(warnPrice)}원`;
+      document.getElementById("fspWarnSub").textContent = `평단 +${warnRet.toFixed(1)}% (${fmtPct(gapWarnPct)})`;
+
+      document.getElementById("fspMainPrice").textContent = `${fmt(mainPrice)}원`;
+      document.getElementById("fspMainSub").textContent = `평단 +${mainRet.toFixed(1)}% (${fmtPct(gapMainPct)})`;
+
+      document.getElementById("fspPeakPrice").textContent = `${fmt(peakPrice)}원`;
+      document.getElementById("fspPeakSub").textContent = `평단 +${peakRet.toFixed(1)}%`;
+
+      return { warnPrice, mainPrice, peakPrice, warnRet, mainRet, peakRet, curFrgnRet };
+    }
+
+    function renderQuantAndSimSection(state, fspData) {
+      const qm = settings.quantModel || DEFAULT_QUANT_MODEL;
+      const close = state.close;
+      const ma20 = state.ma20;
+      const f5d = state.foreign5d;
+
+      let regimeLabel = "";
+      if (close >= ma20 && f5d >= 0) {
+        regimeLabel = "20일선 상회 + 외국인 5일 순매수 (추세·수급 동반 강세)";
+      } else if (close >= ma20 && f5d < 0) {
+        regimeLabel = "20일선 상회 + 외국인 5일 순매도 (고점권 차익실현 경계)";
+      } else if (close < ma20 && f5d >= 0) {
+        regimeLabel = "20일선 하회 + 외국인 5일 순매수 (저가 매집·반등 시도)";
+      } else {
+        regimeLabel = "20일선 하회 + 외국인 5일 순매도 (추세 약세·수급 이탈)";
+      }
+
+      const sampleCnt = Number(qm.sampleCnt) || 0;
+      const win5d = Number(qm.win5d) || 0;
+      const avg5d = Number(qm.avg5d) || 0;
+      const win20d = Number(qm.win20d) || 0;
+      const avg20d = Number(qm.avg20d) || 0;
+
+      document.getElementById("quantRegimeDesc").textContent =
+        `현재 국면: ${regimeLabel} (1년 내 ${sampleCnt}회 표본)`;
+
+      const stat5El = document.getElementById("quant5dStat");
+      stat5El.textContent = `상승확률 ${win5d.toFixed(1)}% (${fmtPct(avg5d)})`;
+      stat5El.className = `text-xs sm:text-sm font-extrabold mt-0.5 ${avg5d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
+
+      const stat20El = document.getElementById("quant20dStat");
+      stat20El.textContent = `상승확률 ${win20d.toFixed(1)}% (${fmtPct(avg20d)})`;
+      stat20El.className = `text-xs sm:text-sm font-extrabold mt-0.5 ${avg20d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
+
+      let atrPct = Number(qm.atrPct) || 0;
+      if (atrPct <= 0) {
+        const recent15 = state.sorted.slice(-15);
+        if (recent15.length >= 2) {
+          let sumPct = 0;
+          for (let i = 1; i < recent15.length; i++) {
+            const c0 = Number(recent15[i - 1].close) || close;
+            const c1 = Number(recent15[i].close) || close;
+            sumPct += Math.abs((c1 - c0) / c0) * 100;
+          }
+          atrPct = Math.max(1.2, sumPct / (recent15.length - 1));
+        } else {
+          atrPct = 2.1;
+        }
+      }
+      const atrKrw = Math.round(close * (atrPct / 100));
+      const band5dPct = atrPct * Math.sqrt(5);
+      const band5dKrw = close * (band5dPct / 100);
+      const low5d = Math.round(close - band5dKrw);
+      const high5d = Math.round(close + band5dKrw);
+
+      const last20 = state.sorted.slice(-20);
+      let zLabel = "통상 변동 범위";
+      if (last20.length >= 5) {
+        const vals = last20.map((r) => Number(r.foreignNet) || 0);
+        const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const variance = vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / vals.length;
+        const std = Math.sqrt(variance);
+        const z = std > 0 ? (state.foreign1d - mean) / std : 0;
+        if (z >= 1.5) zLabel = `강한 매집 (+${z.toFixed(2)}σ)`;
+        else if (z <= -1.5) zLabel = `강한 이탈 (${z.toFixed(2)}σ)`;
+        else zLabel = `통상 범위 (${z >= 0 ? "+" : ""}${z.toFixed(2)}σ)`;
+      }
+
+      document.getElementById("quantAtrText").textContent = `±${atrPct.toFixed(2)}% (약 ±${fmt(atrKrw)}원)`;
+      document.getElementById("quantZBadge").textContent = `외국인 강도: ${zLabel}`;
+      document.getElementById("quantRangeText").textContent =
+        `${fmt(low5d)}원 ~ ${fmt(high5d)}원 (±${band5dPct.toFixed(1)}%)`;
+
+      const budgetInput = document.getElementById("simAddBudgetInput");
+      const budgetMan = Math.max(100, Number(budgetInput.value) || Number(qm.addBudgetMan) || 1000);
+      const addBudget = budgetMan * 10000;
+      const buyFloor = Math.max(1, Number(settings.buyFloor) || 170000);
+      const trimTrigger = Number(settings.trimTrigger) || 250000;
+      const curShares = Number(settings.holdingShares) || 200;
+      const curAvg = Number(settings.avgPrice) || 208447;
+      const tacticalShares = state.tacticalShares;
+
+      const addShares = Math.floor(addBudget / buyFloor);
+      const newTotalShares = curShares + addShares;
+      const newAvg = Math.round((curShares * curAvg + addShares * buyFloor) / Math.max(1, newTotalShares));
+      const reduction = curAvg - newAvg;
+
+      document.getElementById("simBuyLabel").textContent =
+        `${fmt(buyFloor)}원 도달 시 ${fmt(budgetMan)}만 원(${addShares}주) 추가매수`;
+      document.getElementById("simBuyResult").textContent =
+        `총 ${newTotalShares}주 / 평단 ${fmt(newAvg)}원 (${reduction >= 0 ? `-${fmt(reduction)}원` : `+${fmt(Math.abs(reduction))}원`})`;
+
+      const trimCashTarget = tacticalShares * trimTrigger;
+      const trimProfitTarget = tacticalShares * (trimTrigger - curAvg);
       document.getElementById("simTrimLabel").textContent =
-        `반등 시(${fmt(settings.trimTrigger)}원) 30%(${fmt(q.tacticalShares)}주) 축소`;
+        `${fmt(trimTrigger)}원 도달 시 30%(${tacticalShares}주) 축소`;
       document.getElementById("simTrimResult").textContent =
-        `현금 ${fmt(q.trimCashTarget)}원 확보 (손익 ${fmtSigned(q.trimProfitTarget)}원)`;
+        `현금 ${fmt(trimCashTarget)}원 확보 (손익 ${fmtSigned(trimProfitTarget)}원)`;
 
       const warnRow = document.getElementById("simWarnRow");
-      if (q.warnPrice && q.trimCashWarn !== null) {
+      if (fspData && fspData.warnPrice > 0) {
         warnRow.classList.remove("hidden");
+        const trimCashWarn = tacticalShares * fspData.warnPrice;
+        const trimProfitWarn = tacticalShares * (fspData.warnPrice - curAvg);
         document.getElementById("simWarnLabel").textContent =
-          `외국인 1차 경계가(${fmt(q.warnPrice)}원) 30%(${fmt(q.tacticalShares)}주) 축소`;
+          `외국인 1차 경계가(${fmt(fspData.warnPrice)}원) 30%(${tacticalShares}주) 축소`;
         document.getElementById("simWarnResult").textContent =
-          `현금 ${fmt(q.trimCashWarn)}원 확보 (손익 ${fmtSigned(q.trimProfitWarn)}원)`;
+          `현금 ${fmt(trimCashWarn)}원 확보 (손익 ${fmtSigned(trimProfitWarn)}원)`;
       } else {
         warnRow.classList.add("hidden");
       }
     }
 
-    function renderSignalAndPortfolio(m, monthly, sellPred, quantSim) {
-      if (!m) return;
-      const bannerTheme = {
-        BUY: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100",
-        TRIM_30: "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-950 dark:text-rose-100",
-        WATCH_HIGH: "bg-orange-50 dark:bg-orange-950/40 border-orange-200 dark:border-orange-800 text-orange-950 dark:text-orange-100",
-        REENTRY_REF: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-950 dark:text-amber-100",
-        HOLD: "bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100",
-      };
-      document.getElementById("signalBanner").className =
-        `rounded-2xl p-5 border shadow-sm transition-all duration-300 ${bannerTheme[m.signalCode] || bannerTheme.HOLD}`;
-      document.getElementById("signalBadge").textContent = m.signalBadge;
-      document.getElementById("latestDateBadge").textContent = m.latest.date;
-      document.getElementById("ma20GapBadge").textContent = `20일선 ${fmtPct(m.ma20GapPct)}`;
-      document.getElementById("signalTitle").textContent = m.signalTitle;
-      document.getElementById("signalGuide").textContent = m.signalGuide;
+    function renderSignalAndPortfolio(state) {
+      const banner = document.getElementById("signalBanner");
+      const badge = document.getElementById("signalBadge");
 
-      document.getElementById("bannerClose").textContent = `${fmt(m.close)}원`;
+      const styles = {
+        BUY: {
+          banner: "rounded-2xl p-5 border shadow-sm transition-all duration-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-100",
+          badge: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white",
+        },
+        TRIM_30: {
+          banner: "rounded-2xl p-5 border shadow-sm transition-all duration-300 bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/70 text-rose-950 dark:text-rose-100",
+          badge: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-600 text-white",
+        },
+        WATCH_HIGH: {
+          banner: "rounded-2xl p-5 border shadow-sm transition-all duration-300 bg-orange-50 dark:bg-orange-950/40 border-orange-200 dark:border-orange-800/70 text-orange-950 dark:text-orange-100",
+          badge: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-orange-500 text-white",
+        },
+        REENTRY_REF: {
+          banner: "rounded-2xl p-5 border shadow-sm transition-all duration-300 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100",
+          badge: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950",
+        },
+        HOLD: {
+          banner: "rounded-2xl p-5 border shadow-sm transition-all duration-300 bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100",
+          badge: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-slate-700 text-white",
+        },
+      };
+
+      const st = styles[state.signalCode] || styles.HOLD;
+      banner.className = st.banner;
+      badge.className = st.badge;
+      badge.textContent = state.signalBadge;
+
+      document.getElementById("latestDateBadge").textContent = state.latest.date;
+      document.getElementById("ma20GapBadge").textContent = `20일선 ${fmtPct(state.ma20GapPct)}`;
+      document.getElementById("signalTitle").textContent = state.signalTitle;
+      document.getElementById("signalGuide").textContent = state.signalGuide;
+
+      document.getElementById("bannerClose").textContent = `${fmt(state.close)}원`;
       const chgEl = document.getElementById("bannerChange");
-      chgEl.textContent = fmtPct(m.changePct);
-      chgEl.className = `text-[10px] font-bold ${m.changePct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
+      chgEl.textContent = fmtPct(state.changePct);
+      chgEl.className = `text-[10px] font-extrabold ${state.changePct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
 
       const f5El = document.getElementById("bannerForeign5d");
-      f5El.textContent = `${fmtMan(m.foreign5d)}주`;
-      f5El.className = `text-xs sm:text-sm font-extrabold mt-0.5 ${m.foreign5d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
-      document.getElementById("bannerStreak").textContent = m.consecBuy > 0 ? `순매수 ${m.consecBuy}일 연속` : `순매도 ${m.consecSell}일 연속`;
+      f5El.textContent = `${fmtMan(state.foreign5d)}주`;
+      f5El.className = `text-xs sm:text-sm font-extrabold mt-0.5 ${state.foreign5d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
 
-      document.getElementById("bannerForeign1d").textContent = `외 ${fmtMan(m.latest.foreignNet)}`;
-      document.getElementById("bannerInst1d").textContent = `기 ${fmtMan(m.latest.instNet)}`;
+      document.getElementById("bannerStreak").textContent =
+        state.consecBuy > 0 ? `연속 ${state.consecBuy}일 매수` : `연속 ${state.consecSell}일 매도`;
 
-      // 포트폴리오
-      document.getElementById("evalAmount").textContent = `${fmt(m.evalAmount)}원`;
-      document.getElementById("totalCostSub").textContent = `매입 ${fmt(m.totalCost)}원`;
+      const f1El = document.getElementById("bannerForeign1d");
+      f1El.textContent = `외 ${fmtMan(state.foreign1d)}`;
+      f1El.className = `text-xs font-extrabold mt-0.5 ${state.foreign1d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
 
-      const pkEl = document.getElementById("profitKrw");
-      pkEl.textContent = `${fmtSigned(m.profitKrw)}원`;
-      pkEl.className = `text-base font-extrabold tracking-tight mt-0.5 ${m.profitKrw >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
+      const i1El = document.getElementById("bannerInst1d");
+      i1El.textContent = `기 ${fmtMan(state.inst1d)}`;
+      i1El.className = `text-[10px] font-bold ${state.inst1d >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
 
-      const pctBadge = document.getElementById("profitPctBadge");
-      pctBadge.textContent = fmtPct(m.profitPct);
-      pctBadge.className = `text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
-        m.profitPct >= 0
-          ? "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
-          : "bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300"
-      }`;
+      document.getElementById("evalAmount").textContent = `${fmt(state.evalAmount)}원`;
+      document.getElementById("totalCostSub").textContent = `매입 ${fmt(state.costAmount)}원`;
+
+      const pKrwEl = document.getElementById("profitKrw");
+      pKrwEl.textContent = `${fmtSigned(state.profitKrw)}원`;
+      pKrwEl.className = `text-base font-extrabold tracking-tight mt-0.5 ${state.profitKrw >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400"}`;
+
+      const pPctBadge = document.getElementById("profitPctBadge");
+      pPctBadge.textContent = fmtPct(state.profitPct);
+      pPctBadge.className = state.profitPct >= 0
+        ? "text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+        : "text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300";
+
       document.getElementById("avgPriceSub").textContent = `평단 ${fmt(settings.avgPrice)}원`;
       document.getElementById("holdingSummary").textContent = `${fmt(settings.holdingShares)}주 / ${fmt(settings.avgPrice)}원`;
-      document.getElementById("splitShares").textContent = `코어 ${fmt(m.coreShares)}주 / 대응 ${fmt(m.tacticalShares)}주`;
+      document.getElementById("splitShares").textContent = `코어 ${state.coreShares}주 / 대응 ${state.tacticalShares}주`;
 
-      // 가격 구간 프로그레스 바
-      const minScale = Math.max(50000, settings.buyFloor - 30000);
-      const maxScale = settings.trimTrigger + 30000;
-      const totalSpan = Math.max(1, maxScale - minScale);
-      const toPct = (price) => Math.max(2, Math.min(98, ((price - minScale) / totalSpan) * 100));
+      const buyFloor = Number(settings.buyFloor);
+      const trimTrigger = Number(settings.trimTrigger);
+      const avgPrice = Number(settings.avgPrice);
+      const minScale = Math.min(buyFloor, state.close, avgPrice) * 0.92;
+      const maxScale = Math.max(trimTrigger, state.close, avgPrice) * 1.08;
+      const span = Math.max(1, maxScale - minScale);
 
-      const buyPct = toPct(settings.buyFloor);
-      const trimPct = toPct(settings.trimTrigger);
-      document.getElementById("barBuyZone").style.width = `${buyPct}%`;
-      document.getElementById("barHoldZone").style.width = `${Math.max(1, trimPct - buyPct)}%`;
-      document.getElementById("barTrimZone").style.width = `${Math.max(1, 100 - trimPct)}%`;
+      const buyPos = ((buyFloor - minScale) / span) * 100;
+      const trimPos = ((trimTrigger - minScale) / span) * 100;
+      const curPos = Math.max(3, Math.min(97, ((state.close - minScale) / span) * 100));
+      const avgPos = Math.max(5, Math.min(95, ((avgPrice - minScale) / span) * 100));
 
-      document.getElementById("buyFloorLabel").style.left = `${buyPct}%`;
-      document.getElementById("buyFloorLabel").textContent = `${(settings.buyFloor / 10000).toFixed(0)}만 (매수)`;
-      document.getElementById("trimTriggerLabel").style.left = `${trimPct}%`;
-      document.getElementById("trimTriggerLabel").textContent = `${(settings.trimTrigger / 10000).toFixed(0)}만 (축소감시)`;
+      document.getElementById("currentPriceDisplay").textContent = `${fmt(state.close)}원`;
+      document.getElementById("barBuyZone").style.width = `${buyPos}%`;
+      document.getElementById("barHoldZone").style.width = `${Math.max(0, trimPos - buyPos)}%`;
+      document.getElementById("barTrimZone").style.width = `${Math.max(0, 100 - trimPos)}%`;
 
-      document.getElementById("avgMarker").style.left = `${toPct(settings.avgPrice)}%`;
-      document.getElementById("avgMarkerLabel").textContent = `평단 ${(settings.avgPrice / 10000).toFixed(1)}만`;
-      document.getElementById("priceMarker").style.left = `${toPct(m.close)}%`;
-      document.getElementById("currentPriceDisplay").textContent = `${fmt(m.close)}원`;
+      document.getElementById("priceMarker").style.left = `${curPos}%`;
+      document.getElementById("avgMarker").style.left = `${avgPos}%`;
+      document.getElementById("avgMarkerLabel").textContent = `평단 ${(avgPrice / 10000).toFixed(1)}만`;
 
-      const distBuy = settings.buyFloor - m.close;
-      const distTrim = settings.trimTrigger - m.close;
-      document.getElementById("distToBuy").textContent = `${fmtSigned(distBuy)}원 (${fmtPct((distBuy / m.close) * 100)})`;
-      document.getElementById("distToTrim").textContent = `${fmtSigned(distTrim)}원 (${fmtPct((distTrim / m.close) * 100)})`;
+      const buyLabel = document.getElementById("buyFloorLabel");
+      buyLabel.style.left = `${buyPos}%`;
+      buyLabel.textContent = `${(buyFloor / 10000).toFixed(1)}만 (매수)`;
 
-      // 복사 리포트 생성
-      const monthlyText = monthly
-        ? [
-            `${monthly.title}`,
-            ...monthly.groups.map((g) => `• ${g.label}: ${g.estAvg ? fmt(g.estAvg) + "원" : "없음"} (누적 ${fmtSigned(g.netSum)}주)`),
-            `• 내 평단가 위치: ${monthly.posDesc} (유리 순위 ${monthly.myRank}/${monthly.totalCnt}위)`,
-            `━━━━━━━━━━━━━━━━━━━━━━`,
-          ]
-        : [];
+      const trimLabel = document.getElementById("trimTriggerLabel");
+      trimLabel.style.left = `${trimPos}%`;
+      trimLabel.textContent = `${(trimTrigger / 10000).toFixed(1)}만 (축소)`;
 
-      const sellPredText = sellPred
-        ? [
-            `🔮 외국인 1년 패턴 매도 출회 예상가 (3개월 평단 ${fmt(sellPred.frgnAvg3m)}원 기준)`,
-            `• 상태: ${sellPred.zoneStatus} (외국인 수익률 ${fmtPct(sellPred.curFrgnRet)})`,
-            `• 1차 경계: ${fmt(sellPred.warnPrice)}원 (+${sellPred.warnRet.toFixed(1)}%) | 집중 매물: ${fmt(sellPred.mainPrice)}원 (+${sellPred.mainRet.toFixed(1)}%) | 강한 매도대: ${fmt(sellPred.peakPrice)}원`,
-            `━━━━━━━━━━━━━━━━━━━━━━`,
-          ]
-        : [];
-
-      const quantText = quantSim
-        ? [
-            `🧠 확률 & 변동성 심리 가이드`,
-            `• 국면: ${quantSim.regimeLabel}`,
-            `• 1년 유사국면(${quantSim.sampleCnt}회): 5일뒤 상승 ${quantSim.win5d.toFixed(1)}%(${fmtPct(quantSim.avg5d)}) | 20일뒤 ${quantSim.win20d.toFixed(1)}%(${fmtPct(quantSim.avg20d)})`,
-            `• 5거래일 정상 노이즈 레인지: ${fmt(quantSim.range5dLow)}원 ~ ${fmt(quantSim.range5dHigh)}원 (±${quantSim.band5dPct.toFixed(1)}%) | 외국인 ${quantSim.zLabel}`,
-            `🎯 시뮬레이션: ${fmt(settings.buyFloor)}원 ${fmt(quantSim.addBudgetMan)}만 원 추가 시 평단 ${fmt(quantSim.newAvgPrice)}원 | ${fmt(settings.trimTrigger)}원 30% 축소 시 현금 ${fmt(quantSim.trimCashTarget)}원 확보`,
-            `━━━━━━━━━━━━━━━━━━━━━━`,
-          ]
-        : [];
-
-      latestReportText = [
-        `📊 삼성전자(005930) 수급 시그널 리포트 (${m.latest.date})`,
-        `━━━━━━━━━━━━━━━━━━━━━━`,
-        ...monthlyText,
-        ...sellPredText,
-        ...quantText,
-        `${m.signalBadge} | ${m.signalTitle}`,
-        `💡 ${m.signalGuide}`,
-        ``,
-        `📈 종가: ${fmt(m.close)}원 (${fmtPct(m.changePct)}) | 20일선: ${fmt(m.ma20)}원 (${fmtPct(m.ma20GapPct)})`,
-        `🌍 외국인: 당일 ${fmtSigned(m.latest.foreignNet)}주 / 5일 누적 ${fmtSigned(m.foreign5d)}주`,
-        `💼 내 포지션(${fmt(settings.holdingShares)}주 / 평단 ${fmt(settings.avgPrice)}원): ${fmtSigned(m.profitKrw)}원 (${fmtPct(m.profitPct)})`,
-      ].join("\n");
+      const distBuyPct = ((buyFloor - state.close) / state.close) * 100;
+      const distTrimPct = ((trimTrigger - state.close) / state.close) * 100;
+      document.getElementById("distToBuy").textContent = `${fmtSigned(buyFloor - state.close)}원 (${fmtPct(distBuyPct)})`;
+      document.getElementById("distToTrim").textContent = `${fmtSigned(trimTrigger - state.close)}원 (${fmtPct(distTrimPct)})`;
     }
 
-    function renderTable() {
-      const sortedDesc = [...dailyRecords].sort((a, b) => b.date.localeCompare(a.date));
-      document.getElementById("recordCountBadge").textContent = `${sortedDesc.length}건`;
-      const tbody = document.getElementById("recordsTableBody");
-
-      tbody.innerHTML = sortedDesc.map((r, idx) => {
-        const prev = sortedDesc[idx + 1];
-        const chg = prev && prev.close > 0 ? ((r.close - prev.close) / prev.close) * 100 : null;
-        const chgStr = chg !== null ? fmtPct(chg) : "-";
-        const chgCls = chg === null ? "text-slate-400" : (chg >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400");
-        const fCls = r.foreignNet >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
-        const iCls = r.instNet >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
-        const retCls = r.retailNet >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
-
-        return `
-          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-            <td class="py-2.5 pr-2 font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">${r.date}</td>
-            <td class="py-2.5 px-2 text-right font-extrabold whitespace-nowrap">
-              ${fmt(r.close)} <span class="text-[10px] font-bold ${chgCls}">(${chgStr})</span>
-            </td>
-            <td class="py-2.5 px-2 text-right text-slate-500 dark:text-slate-400">${fmt(r.ma20)}</td>
-            <td class="py-2.5 px-2 text-right font-bold ${fCls}">${fmtSigned(r.foreignNet)}</td>
-            <td class="py-2.5 px-2 text-right font-semibold ${iCls}">${fmtSigned(r.instNet)}</td>
-            <td class="py-2.5 px-2 text-right font-semibold ${retCls}">${fmtSigned(r.retailNet)}</td>
-            <td class="py-2.5 pl-2 text-right whitespace-nowrap space-x-1">
-              <button type="button" data-edit="${r.date}" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-[11px] font-bold text-slate-700 dark:text-slate-200">수정</button>
-              <button type="button" data-del="${r.date}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-[11px] font-bold text-rose-600 dark:text-rose-400">삭제</button>
-            </td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    function renderCharts() {
-      const sorted = [...dailyRecords].sort((a, b) => a.date.localeCompare(b.date)).slice(-20);
-      const labels = sorted.map((r) => r.date.slice(5));
-      const closes = sorted.map((r) => Number(r.close));
-      const ma20s = sorted.map((r) => Number(r.ma20));
-      const foreignMan = sorted.map((r) => Number((Number(r.foreignNet) / 10000).toFixed(1)));
-      const instMan = sorted.map((r) => Number((Number(r.instNet) / 10000).toFixed(1)));
-
+    function renderCharts(sorted) {
       const isDark = document.documentElement.classList.contains("dark");
       const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(15, 23, 42, 0.08)";
       const textColor = isDark ? "#94a3b8" : "#64748b";
 
+      const slice = sorted.slice(-20);
+      const labels = slice.map((r) => r.date.slice(5));
+      const closes = slice.map((r) => Number(r.close));
+      const ma20s = slice.map((r) => Number(r.ma20));
+      const foreignMan = slice.map((r) => Number(((Number(r.foreignNet) || 0) / 10000).toFixed(1)));
+      const instMan = slice.map((r) => Number(((Number(r.instNet) || 0) / 10000).toFixed(1)));
+
+      const priceCtx = document.getElementById("priceChart").getContext("2d");
       if (priceChart) priceChart.destroy();
-      const ctxPrice = document.getElementById("priceChart").getContext("2d");
-      priceChart = new Chart(ctxPrice, {
+      priceChart = new Chart(priceCtx, {
         type: "line",
         data: {
           labels,
@@ -1820,24 +1776,27 @@
               backgroundColor: "rgba(59, 130, 246, 0.12)",
               borderWidth: 2.5,
               tension: 0.25,
-              fill: true,
               pointRadius: 3,
+              fill: true,
             },
             {
               label: "20일선",
               data: ma20s,
               borderColor: "#f59e0b",
-              borderDash: [5, 4],
               borderWidth: 2,
+              borderDash: [4, 4],
               tension: 0.25,
               pointRadius: 0,
+              fill: false,
             },
           ],
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } } },
+          plugins: {
+            legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } },
+          },
           scales: {
             x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } },
             y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } },
@@ -1845,9 +1804,9 @@
         },
       });
 
+      const flowCtx = document.getElementById("flowChart").getContext("2d");
       if (flowChart) flowChart.destroy();
-      const ctxFlow = document.getElementById("flowChart").getContext("2d");
-      flowChart = new Chart(ctxFlow, {
+      flowChart = new Chart(flowCtx, {
         type: "bar",
         data: {
           labels,
@@ -1861,7 +1820,7 @@
             {
               label: "기관(만주)",
               data: instMan,
-              backgroundColor: instMan.map((v) => (v >= 0 ? "rgba(245, 158, 11, 0.75)" : "rgba(100, 116, 139, 0.65)")),
+              backgroundColor: "rgba(245, 158, 11, 0.75)",
               borderRadius: 4,
             },
           ],
@@ -1869,7 +1828,9 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } } },
+          plugins: {
+            legend: { labels: { color: textColor, boxWidth: 12, font: { size: 11 } } },
+          },
           scales: {
             x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } },
             y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } },
@@ -1878,297 +1839,339 @@
       });
     }
 
-    // ==========================================
-    // 6. 이벤트 핸들러 바인딩
-    // ==========================================
-    document.getElementById("syncBotBtn").addEventListener("click", () => {
-      syncFromBotJson(true);
-    });
+    function renderRecordsTable(sorted) {
+      document.getElementById("recordCountBadge").textContent = `${sorted.length}건`;
+      const tbody = document.getElementById("recordsTableBody");
+      const descList = [...sorted].reverse().slice(0, 30);
 
-    document.getElementById("themeToggle").addEventListener("click", () => {
-      const htmlEl = document.documentElement;
-      const isDark = htmlEl.classList.toggle("dark");
-      document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
-      renderCharts();
-    });
+      tbody.innerHTML = descList
+        .map((r, idx) => {
+          const prevRec = descList[idx + 1];
+          const diffPct = prevRec && prevRec.close > 0 ? ((r.close - prevRec.close) / prevRec.close) * 100 : 0;
+          const chgColor = diffPct >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
+          const fColor = r.foreignNet >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
+          const iColor = r.instNet >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
+          const pColor = r.retailNet >= 0 ? "text-rose-600 dark:text-rose-400" : "text-blue-600 dark:text-blue-400";
 
-    document.getElementById("copyReportBtn").addEventListener("click", () => {
-      const ta = document.createElement("textarea");
-      ta.value = latestReportText;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      showToast("📋 리포트가 클립보드에 복사되었습니다!");
-    });
+          return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              <td class="py-2.5 pr-2 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">${r.date}</td>
+              <td class="py-2.5 px-2 text-right whitespace-nowrap">
+                <span class="font-bold text-slate-900 dark:text-slate-100">${fmt(r.close)}</span>
+                <span class="text-[10px] font-bold ${chgColor} ml-1">(${fmtPct(diffPct)})</span>
+              </td>
+              <td class="py-2.5 px-2 text-right text-slate-500 dark:text-slate-400 whitespace-nowrap">${fmt(r.ma20)}</td>
+              <td class="py-2.5 px-2 text-right font-bold ${fColor} whitespace-nowrap">${fmtSigned(r.foreignNet)}</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${iColor} whitespace-nowrap">${fmtSigned(r.instNet)}</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${pColor} whitespace-nowrap">${fmtSigned(r.retailNet)}</td>
+              <td class="py-2.5 pl-2 text-right whitespace-nowrap space-x-1">
+                <button type="button" data-edit-date="${r.date}" class="edit-rec-btn px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">수정</button>
+                <button type="button" data-del-date="${r.date}" class="del-rec-btn px-2 py-1 rounded bg-rose-50 dark:bg-rose-950/50 text-[11px] font-bold text-rose-600 dark:text-rose-400">삭제</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
 
-    // 기간 전환 탭
-    document.querySelectorAll(".period-tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activePeriod = btn.dataset.period;
-        document.getElementById("periodEditForm").classList.add("hidden");
-        renderAll();
-      });
-    });
-
-    // 기간별 기준값 수정 폼
-    const periodEditForm = document.getElementById("periodEditForm");
-    document.getElementById("togglePeriodEditBtn").addEventListener("click", () => {
-      if (activePeriod === "1m") return;
-      const bm = settings.periodBenchmarks[activePeriod] || DEFAULT_PERIOD_BENCHMARKS["3m"];
-      const titleMap = {
-        "3m": "3개월(60거래일) 기준값 입력",
-        "6m": "6개월(120거래일) 기준값 입력",
-        "1y": "1년(240거래일) 장기 매물대 입력",
-        "anchored": "52주 고점 이후(Anchored) 기준값 입력",
-      };
-      document.getElementById("periodEditFormTitle").textContent = titleMap[activePeriod] || "기준값 입력";
-      const anchoredFields = document.getElementById("anchoredHighMetaFields");
-      if (activePeriod === "anchored") {
-        anchoredFields.classList.remove("hidden");
-        document.getElementById("editHighDate").value = bm.highDate || "2026-07-15";
-        document.getElementById("editHighPrice").value = bm.highPrice || 374500;
-      } else {
-        anchoredFields.classList.add("hidden");
-      }
-      document.getElementById("editForeignAvg").value = bm.foreignAvg;
-      document.getElementById("editForeignNet").value = bm.foreignNet;
-      document.getElementById("editInstAvg").value = bm.instAvg;
-      document.getElementById("editInstNet").value = bm.instNet;
-      document.getElementById("editRetailAvg").value = bm.retailAvg;
-      document.getElementById("editRetailNet").value = bm.retailNet;
-      periodEditForm.classList.toggle("hidden");
-    });
-
-    document.getElementById("cancelPeriodEditBtn").addEventListener("click", () => {
-      periodEditForm.classList.add("hidden");
-    });
-
-    periodEditForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const updated = {
-        foreignAvg: Number(document.getElementById("editForeignAvg").value) || 0,
-        foreignNet: Number(document.getElementById("editForeignNet").value) || 0,
-        instAvg: Number(document.getElementById("editInstAvg").value) || 0,
-        instNet: Number(document.getElementById("editInstNet").value) || 0,
-        retailAvg: Number(document.getElementById("editRetailAvg").value) || 0,
-        retailNet: Number(document.getElementById("editRetailNet").value) || 0,
-        updatedAt: `${getTodayKST()} 수정됨`,
-      };
-      if (activePeriod === "anchored") {
-        updated.highDate = document.getElementById("editHighDate").value || "2026-07-15";
-        updated.highPrice = Number(document.getElementById("editHighPrice").value) || 374500;
-      }
-      await persistSettings({
-        periodBenchmarks: {
-          [activePeriod]: updated,
-        },
-      });
-      periodEditForm.classList.add("hidden");
-      showToast("💾 기간별 기준값이 저장되었습니다!");
-    });
-
-    // 외국인 매도 출회 패턴 수정 폼
-    const foreignModelForm = document.getElementById("foreignModelForm");
-    document.getElementById("toggleForeignModelBtn").addEventListener("click", () => {
-      const m = settings.foreignSellModel || DEFAULT_FOREIGN_SELL_MODEL;
-      document.getElementById("editWarnRet").value = m.warnRetPct;
-      document.getElementById("editMainRet").value = m.mainRetPct;
-      document.getElementById("editPeakRet").value = m.peakRetPct;
-      document.getElementById("editSampleDays").value = m.sampleDays;
-      foreignModelForm.classList.toggle("hidden");
-    });
-
-    document.getElementById("cancelForeignModelBtn").addEventListener("click", () => {
-      foreignModelForm.classList.add("hidden");
-    });
-
-    foreignModelForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      await persistSettings({
-        foreignSellModel: {
-          warnRetPct: Number(document.getElementById("editWarnRet").value) || 8.5,
-          mainRetPct: Number(document.getElementById("editMainRet").value) || 14.2,
-          peakRetPct: Number(document.getElementById("editPeakRet").value) || 21.5,
-          sampleDays: Math.max(1, Number(document.getElementById("editSampleDays").value) || 38),
-          updatedAt: `${getTodayKST()} 수정됨`,
-        },
-      });
-      foreignModelForm.classList.add("hidden");
-      showToast("💾 외국인 매도 출회 패턴이 저장되었습니다!");
-    });
-
-    // 데이터 기반 확률 & 변동성 통계 수정 폼
-    const quantModelForm = document.getElementById("quantModelForm");
-    document.getElementById("toggleQuantModelBtn").addEventListener("click", () => {
-      const q = settings.quantModel || DEFAULT_QUANT_MODEL;
-      document.getElementById("editBtSample").value = q.sampleCnt;
-      document.getElementById("editWin5d").value = q.win5d;
-      document.getElementById("editAvg5d").value = q.avg5d;
-      document.getElementById("editWin20d").value = q.win20d;
-      document.getElementById("editAvg20d").value = q.avg20d;
-      document.getElementById("editAtrPct").value = q.atrPct;
-      quantModelForm.classList.toggle("hidden");
-    });
-
-    document.getElementById("cancelQuantModelBtn").addEventListener("click", () => {
-      quantModelForm.classList.add("hidden");
-    });
-
-    quantModelForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const prevBudget = (settings.quantModel && settings.quantModel.addBudgetMan) || 1000;
-      await persistSettings({
-        quantModel: {
-          sampleCnt: Math.max(0, Number(document.getElementById("editBtSample").value) || 0),
-          win5d: Number(document.getElementById("editWin5d").value) || 0,
-          avg5d: Number(document.getElementById("editAvg5d").value) || 0,
-          win20d: Number(document.getElementById("editWin20d").value) || 0,
-          avg20d: Number(document.getElementById("editAvg20d").value) || 0,
-          atrPct: Math.max(0, Number(document.getElementById("editAtrPct").value) || 0),
-          addBudgetMan: prevBudget,
-          updatedAt: `${getTodayKST()} 수정됨`,
-        },
-      });
-      quantModelForm.classList.add("hidden");
-      showToast("💾 1년 유사 국면 통계 및 변동성이 저장되었습니다!");
-    });
-
-    // 추가 매수 예산 실시간 시뮬레이션 + 자동 저장
-    let budgetSaveTimer = null;
-    document.getElementById("simAddBudgetInput").addEventListener("input", (e) => {
-      const val = Math.max(100, Number(e.target.value) || 1000);
-      settings.quantModel = { ...(settings.quantModel || DEFAULT_QUANT_MODEL), addBudgetMan: val };
-      const m = calculateMetrics();
-      const sellPred = m ? calculateForeignSellPrediction(m.close) : null;
-      const quantSim = calculateQuantAndSimulation(m, sellPred);
-      renderQuantAndSimulation(quantSim);
-      if (budgetSaveTimer) clearTimeout(budgetSaveTimer);
-      budgetSaveTimer = setTimeout(() => {
-        persistSettings({ quantModel: settings.quantModel });
-      }, 600);
-    });
-
-    // 포지션 수정 폼
-    const positionForm = document.getElementById("positionForm");
-    document.getElementById("togglePosEditBtn").addEventListener("click", () => {
-      document.getElementById("setHoldingShares").value = settings.holdingShares;
-      document.getElementById("setAvgPrice").value = settings.avgPrice;
-      document.getElementById("setBuyFloor").value = settings.buyFloor;
-      document.getElementById("setTrimTrigger").value = settings.trimTrigger;
-      positionForm.classList.toggle("hidden");
-    });
-
-    document.getElementById("cancelPosEditBtn").addEventListener("click", () => {
-      positionForm.classList.add("hidden");
-    });
-
-    positionForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      await persistSettings({
-        holdingShares: Math.max(1, Number(document.getElementById("setHoldingShares").value) || 200),
-        avgPrice: Math.max(1, Number(document.getElementById("setAvgPrice").value) || 208447),
-        buyFloor: Math.max(1, Number(document.getElementById("setBuyFloor").value) || 170000),
-        trimTrigger: Math.max(1, Number(document.getElementById("setTrimTrigger").value) || 250000),
-      });
-      positionForm.classList.add("hidden");
-      showToast("💾 포지션 설정이 저장되었습니다!");
-    });
-
-    // 일별 시세·수급 입력 폼
-    function syncAutoRetail() {
-      const chk = document.getElementById("autoRetailChk");
-      const retailInput = document.getElementById("recRetail");
-      if (chk.checked) {
-        const f = Number(document.getElementById("recForeign").value) || 0;
-        const i = Number(document.getElementById("recInst").value) || 0;
-        retailInput.value = -(f + i);
-        retailInput.readOnly = true;
-      } else {
-        retailInput.readOnly = false;
-      }
-    }
-
-    document.getElementById("recForeign").addEventListener("input", syncAutoRetail);
-    document.getElementById("recInst").addEventListener("input", syncAutoRetail);
-    document.getElementById("autoRetailChk").addEventListener("change", syncAutoRetail);
-
-    document.getElementById("clearFormBtn").addEventListener("click", () => {
-      document.getElementById("dailyRecordForm").reset();
-      document.getElementById("recDate").value = getTodayKST();
-      document.getElementById("autoRetailChk").checked = true;
-      syncAutoRetail();
-    });
-
-    document.getElementById("dailyRecordForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      syncAutoRetail();
-      const record = {
-        date: document.getElementById("recDate").value,
-        close: Number(document.getElementById("recClose").value) || 0,
-        ma20: Number(document.getElementById("recMa20").value) || 0,
-        foreignNet: Number(document.getElementById("recForeign").value) || 0,
-        instNet: Number(document.getElementById("recInst").value) || 0,
-        retailNet: Number(document.getElementById("recRetail").value) || 0,
-      };
-      if (!record.date || record.close <= 0) return;
-      await persistDailyRecord(record);
-      showToast(`💾 ${record.date} 기록이 저장되었습니다!`);
-    });
-
-    // 기록 테이블 수정 / 삭제 버튼 (이벤트 위임)
-    document.getElementById("recordsTableBody").addEventListener("click", (e) => {
-      const editBtn = e.target.closest("[data-edit]");
-      if (editBtn) {
-        const dateStr = editBtn.dataset.edit;
-        const rec = dailyRecords.find((r) => r.date === dateStr);
-        if (rec) {
+      tbody.querySelectorAll(".edit-rec-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rec = dailyRecords.find((item) => item.date === btn.dataset.editDate);
+          if (!rec) return;
           document.getElementById("recDate").value = rec.date;
           document.getElementById("recClose").value = rec.close;
           document.getElementById("recMa20").value = rec.ma20;
           document.getElementById("recForeign").value = rec.foreignNet;
           document.getElementById("recInst").value = rec.instNet;
-          document.getElementById("autoRetailChk").checked = false;
-          document.getElementById("recRetail").readOnly = false;
           document.getElementById("recRetail").value = rec.retailNet;
-          document.getElementById("inputFormSection").scrollIntoView({ behavior: "smooth", block: "center" });
-          showToast(`✏️ ${rec.date} 데이터를 입력창에 불러왔습니다.`);
+          document.getElementById("inputFormSection").scrollIntoView({ behavior: "smooth" });
+        });
+      });
+
+      tbody.querySelectorAll(".del-rec-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          pendingDeleteDate = btn.dataset.delDate;
+          document.getElementById("deleteModalText").textContent = `${pendingDeleteDate} 기록을 삭제하시겠습니까?`;
+          const modal = document.getElementById("deleteModal");
+          modal.classList.remove("hidden");
+          modal.classList.add("flex");
+        });
+      });
+    }
+
+    function buildClipboardReport(state, periodData, fspData) {
+      const lines = [
+        `📊 삼성전자(005930) 수급 시그널 요약 (${state.latest.date})`,
+        `• 현재가: ${fmt(state.close)}원 (${fmtPct(state.changePct)}) | 20일선: ${fmt(state.ma20)}원 (${fmtPct(state.ma20GapPct)})`,
+        `• 시그널: ${state.signalBadge} - ${state.signalTitle}`,
+        `• 외국인 당일: ${fmtSigned(state.foreign1d)}주 | 5일 누적: ${fmtSigned(state.foreign5d)}주`,
+        `• 기관 당일: ${fmtSigned(state.inst1d)}주 | 개인 당일: ${fmtSigned(state.retail1d)}주`,
+        `• 내 포지션: ${fmt(settings.holdingShares)}주 / 평단 ${fmt(settings.avgPrice)}원 (손익 ${fmtSigned(state.profitKrw)}원, ${fmtPct(state.profitPct)})`,
+        `• ${periodData.periodTitle.replace("📌 ", "")}: ${periodData.rankingText} (내 순위 ${periodData.myRank}/${periodData.totalCnt}위)`,
+      ];
+      if (fspData) {
+        lines.push(`• 외국인 매도 예상가: 1차 ${fmt(fspData.warnPrice)}원 / 집중 ${fmt(fspData.mainPrice)}원`);
+      }
+      return lines.join("\n");
+    }
+
+    function renderAll() {
+      const state = evaluateDashboard();
+      const periodData = renderPeriodComparisonSection();
+      const fspData = renderForeignSellPredSection(state);
+      renderQuantAndSimSection(state, fspData);
+      renderSignalAndPortfolio(state);
+      renderCharts(state.sorted);
+      renderRecordsTable(state.sorted);
+      latestReportText = buildClipboardReport(state, periodData, fspData);
+    }
+
+    // ==========================================
+    // 6. 이벤트 바인딩
+    // ==========================================
+    function setupEvents() {
+      document.getElementById("themeToggle").addEventListener("click", () => {
+        const htmlEl = document.documentElement;
+        const isDark = htmlEl.classList.toggle("dark");
+        document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
+        renderCharts(evaluateDashboard().sorted);
+      });
+
+      document.getElementById("syncBotBtn").addEventListener("click", () => {
+        syncFromBotJson(true);
+      });
+
+      document.getElementById("copyReportBtn").addEventListener("click", () => {
+        const ta = document.createElement("textarea");
+        ta.value = latestReportText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("📋 요약 리포트가 클립보드에 복사되었습니다!");
+      });
+
+      document.querySelectorAll(".period-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activePeriod = btn.dataset.period;
+          renderPeriodComparisonSection();
+        });
+      });
+
+      document.getElementById("togglePeriodEditBtn").addEventListener("click", () => {
+        if (activePeriod === "1m") return;
+        const form = document.getElementById("periodEditForm");
+        const bm = settings.periodBenchmarks[activePeriod] || DEFAULT_PERIOD_BENCHMARKS["3m"];
+        const titleMap = {
+          "3m": "3개월(60거래일) 기준값 입력",
+          "6m": "6개월(120거래일) 기준값 입력",
+          "1y": "1년(240거래일) 기준값 입력",
+          "anchored": "52주 고점 이후(Anchored) 기준값 입력",
+        };
+        document.getElementById("periodEditFormTitle").textContent = titleMap[activePeriod] || "기준값 입력";
+
+        const anchoredFields = document.getElementById("anchoredHighMetaFields");
+        if (activePeriod === "anchored") {
+          anchoredFields.classList.remove("hidden");
+          document.getElementById("editHighDate").value = bm.highDate || "2026-06-19";
+          document.getElementById("editHighPrice").value = bm.highPrice || 374500;
+        } else {
+          anchoredFields.classList.add("hidden");
         }
-        return;
+
+        document.getElementById("editForeignAvg").value = bm.foreignAvg || 0;
+        document.getElementById("editForeignNet").value = bm.foreignNet || 0;
+        document.getElementById("editInstAvg").value = bm.instAvg || 0;
+        document.getElementById("editInstNet").value = bm.instNet || 0;
+        document.getElementById("editRetailAvg").value = bm.retailAvg || 0;
+        document.getElementById("editRetailNet").value = bm.retailNet || 0;
+        form.classList.toggle("hidden");
+      });
+
+      document.getElementById("cancelPeriodEditBtn").addEventListener("click", () => {
+        document.getElementById("periodEditForm").classList.add("hidden");
+      });
+
+      document.getElementById("periodEditForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const updatedBm = {
+          foreignAvg: Number(document.getElementById("editForeignAvg").value) || 0,
+          foreignNet: Number(document.getElementById("editForeignNet").value) || 0,
+          instAvg: Number(document.getElementById("editInstAvg").value) || 0,
+          instNet: Number(document.getElementById("editInstNet").value) || 0,
+          retailAvg: Number(document.getElementById("editRetailAvg").value) || 0,
+          retailNet: Number(document.getElementById("editRetailNet").value) || 0,
+          updatedAt: `${getTodayKST()} 수동 수정`,
+        };
+        if (activePeriod === "anchored") {
+          updatedBm.highDate = document.getElementById("editHighDate").value || "2026-06-19";
+          updatedBm.highPrice = Number(document.getElementById("editHighPrice").value) || 374500;
+        }
+        document.getElementById("periodEditForm").classList.add("hidden");
+        await persistSettings({ periodBenchmarks: { [activePeriod]: updatedBm } });
+        showToast("💾 기준값이 저장되었습니다!");
+      });
+
+      document.getElementById("toggleForeignModelBtn").addEventListener("click", () => {
+        const form = document.getElementById("foreignModelForm");
+        const m = settings.foreignSellModel || DEFAULT_FOREIGN_SELL_MODEL;
+        document.getElementById("editWarnRet").value = m.warnRetPct;
+        document.getElementById("editMainRet").value = m.mainRetPct;
+        document.getElementById("editPeakRet").value = m.peakRetPct;
+        document.getElementById("editSampleDays").value = m.sampleDays;
+        form.classList.toggle("hidden");
+      });
+
+      document.getElementById("cancelForeignModelBtn").addEventListener("click", () => {
+        document.getElementById("foreignModelForm").classList.add("hidden");
+      });
+
+      document.getElementById("foreignModelForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const updatedModel = {
+          warnRetPct: Number(document.getElementById("editWarnRet").value) || 8.5,
+          mainRetPct: Number(document.getElementById("editMainRet").value) || 14.2,
+          peakRetPct: Number(document.getElementById("editPeakRet").value) || 21.5,
+          sampleDays: Number(document.getElementById("editSampleDays").value) || 38,
+          updatedAt: `${getTodayKST()} 수동 수정`,
+        };
+        document.getElementById("foreignModelForm").classList.add("hidden");
+        await persistSettings({ foreignSellModel: updatedModel });
+        showToast("💾 외국인 매도 패턴이 저장되었습니다!");
+      });
+
+      document.getElementById("toggleQuantModelBtn").addEventListener("click", () => {
+        const form = document.getElementById("quantModelForm");
+        const q = settings.quantModel || DEFAULT_QUANT_MODEL;
+        document.getElementById("editBtSample").value = q.sampleCnt;
+        document.getElementById("editWin5d").value = q.win5d;
+        document.getElementById("editAvg5d").value = q.avg5d;
+        document.getElementById("editWin20d").value = q.win20d;
+        document.getElementById("editAvg20d").value = q.avg20d;
+        document.getElementById("editAtrPct").value = q.atrPct || 0;
+        form.classList.toggle("hidden");
+      });
+
+      document.getElementById("cancelQuantModelBtn").addEventListener("click", () => {
+        document.getElementById("quantModelForm").classList.add("hidden");
+      });
+
+      document.getElementById("quantModelForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const updatedQuant = {
+          sampleCnt: Number(document.getElementById("editBtSample").value) || 0,
+          win5d: Number(document.getElementById("editWin5d").value) || 0,
+          avg5d: Number(document.getElementById("editAvg5d").value) || 0,
+          win20d: Number(document.getElementById("editWin20d").value) || 0,
+          avg20d: Number(document.getElementById("editAvg20d").value) || 0,
+          atrPct: Number(document.getElementById("editAtrPct").value) || 0,
+          addBudgetMan: Number(document.getElementById("simAddBudgetInput").value) || 1000,
+          updatedAt: `${getTodayKST()} 수동 수정`,
+        };
+        document.getElementById("quantModelForm").classList.add("hidden");
+        await persistSettings({ quantModel: updatedQuant });
+        showToast("💾 통계 수치가 저장되었습니다!");
+      });
+
+      document.getElementById("simAddBudgetInput").addEventListener("input", () => {
+        const state = evaluateDashboard();
+        const fspData = renderForeignSellPredSection(state);
+        renderQuantAndSimSection(state, fspData);
+      });
+
+      document.getElementById("togglePosEditBtn").addEventListener("click", () => {
+        const form = document.getElementById("positionForm");
+        document.getElementById("setHoldingShares").value = settings.holdingShares;
+        document.getElementById("setAvgPrice").value = settings.avgPrice;
+        document.getElementById("setBuyFloor").value = settings.buyFloor;
+        document.getElementById("setTrimTrigger").value = settings.trimTrigger;
+        form.classList.toggle("hidden");
+      });
+
+      document.getElementById("cancelPosEditBtn").addEventListener("click", () => {
+        document.getElementById("positionForm").classList.add("hidden");
+      });
+
+      document.getElementById("positionForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const updated = {
+          holdingShares: Math.max(1, Number(document.getElementById("setHoldingShares").value) || 200),
+          avgPrice: Math.max(1, Number(document.getElementById("setAvgPrice").value) || 208447),
+          buyFloor: Math.max(1, Number(document.getElementById("setBuyFloor").value) || 170000),
+          trimTrigger: Math.max(1, Number(document.getElementById("setTrimTrigger").value) || 250000),
+        };
+        document.getElementById("positionForm").classList.add("hidden");
+        await persistSettings(updated);
+        showToast("💾 내 포지션이 저장되었습니다!");
+      });
+
+      const recForeignEl = document.getElementById("recForeign");
+      const recInstEl = document.getElementById("recInst");
+      const recRetailEl = document.getElementById("recRetail");
+      const autoRetailChk = document.getElementById("autoRetailChk");
+
+      function updateAutoRetail() {
+        if (!autoRetailChk.checked) return;
+        const f = Number(recForeignEl.value) || 0;
+        const i = Number(recInstEl.value) || 0;
+        recRetailEl.value = -(f + i);
       }
 
-      const delBtn = e.target.closest("[data-del]");
-      if (delBtn) {
-        pendingDeleteDate = delBtn.dataset.del;
-        document.getElementById("deleteModalText").textContent = `${pendingDeleteDate} 기록을 삭제하시겠습니까?`;
-        const modal = document.getElementById("deleteModal");
-        modal.classList.remove("hidden");
-        modal.classList.add("flex");
-      }
-    });
+      recForeignEl.addEventListener("input", updateAutoRetail);
+      recInstEl.addEventListener("input", updateAutoRetail);
+      autoRetailChk.addEventListener("change", updateAutoRetail);
 
-    document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
-      pendingDeleteDate = null;
-      const modal = document.getElementById("deleteModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    });
+      document.getElementById("recDate").value = getTodayKST();
 
-    document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
-      if (pendingDeleteDate) {
-        const target = pendingDeleteDate;
+      document.getElementById("clearFormBtn").addEventListener("click", () => {
+        document.getElementById("recDate").value = getTodayKST();
+        document.getElementById("recClose").value = "";
+        document.getElementById("recMa20").value = "";
+        document.getElementById("recForeign").value = "";
+        document.getElementById("recInst").value = "";
+        document.getElementById("recRetail").value = "";
+      });
+
+      document.getElementById("dailyRecordForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dateVal = document.getElementById("recDate").value;
+        const closeVal = Number(document.getElementById("recClose").value);
+        const ma20Val = Number(document.getElementById("recMa20").value);
+        const fVal = Number(document.getElementById("recForeign").value);
+        const iVal = Number(document.getElementById("recInst").value);
+        const rVal = autoRetailChk.checked ? -(fVal + iVal) : Number(document.getElementById("recRetail").value);
+
+        await persistDailyRecord({
+          date: dateVal,
+          close: closeVal,
+          low: Math.round(closeVal * 0.99),
+          ma20: ma20Val,
+          foreignNet: fVal,
+          instNet: iVal,
+          retailNet: rVal,
+        });
+        showToast(`☁️ ${dateVal} 시세·수급 기록이 저장되었습니다!`);
+      });
+
+      document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
         pendingDeleteDate = null;
-        await removeDailyRecord(target);
-        showToast(`🗑️ ${target} 기록이 삭제되었습니다.`);
-      }
-      const modal = document.getElementById("deleteModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    });
+        const modal = document.getElementById("deleteModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      });
 
-    // 초기화 실행
-    document.getElementById("recDate").value = getTodayKST();
-    syncAutoRetail();
+      document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
+        if (pendingDeleteDate) {
+          await removeDailyRecord(pendingDeleteDate);
+          showToast(`🗑️ ${pendingDeleteDate} 기록이 삭제되었습니다.`);
+        }
+        pendingDeleteDate = null;
+        const modal = document.getElementById("deleteModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      });
+    }
+
+    setupEvents();
     initStorage();
   </script>
 </body>
