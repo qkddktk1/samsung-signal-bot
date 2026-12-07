@@ -1220,8 +1220,12 @@
             const qty = Number(r[d.key]) || 0;
             netSum += qty;
             if (qty > 0) {
+              const closeVal = Number(r.close) || 0;
+              // 일별 저가 데이터가 없으면 종가 대비 보수적 하단(99%)으로 대체
+              const lowVal = Number(r.low) > 0 ? Number(r.low) : closeVal * 0.99;
+              const lowCloseAvg = (lowVal + closeVal) / 2;
               buyQty += qty;
-              buyAmt += qty * (Number(r.close) || 0);
+              buyAmt += qty * lowCloseAvg;
             }
           }
           const estAvg = buyQty > 0 ? Math.round(buyAmt / buyQty) : null;
