@@ -1,0 +1,298 @@
+{
+  "ticker": "005930",
+  "stockName": "삼성전자",
+  "latestDate": "2026-12-07",
+  "generatedAt": "2026-12-07 11:01:12 KST",
+  "records": [
+    {
+      "date": "2026-10-27",
+      "close": 225000,
+      "ma20": 241825,
+      "foreignNet": 1052520,
+      "instNet": 412198,
+      "retailNet": -1464718
+    },
+    {
+      "date": "2026-10-28",
+      "close": 245000,
+      "ma20": 240575,
+      "foreignNet": 1522344,
+      "instNet": 1620180,
+      "retailNet": -3142524
+    },
+    {
+      "date": "2026-10-29",
+      "close": 230500,
+      "ma20": 238350,
+      "foreignNet": -518762,
+      "instNet": 245680,
+      "retailNet": 273082
+    },
+    {
+      "date": "2026-10-30",
+      "close": 220500,
+      "ma20": 235900,
+      "foreignNet": -1072820,
+      "instNet": 1742739,
+      "retailNet": -669919
+    },
+    {
+      "date": "2026-11-02",
+      "close": 230000,
+      "ma20": 233675,
+      "foreignNet": 515900,
+      "instNet": 733138,
+      "retailNet": -1249038
+    },
+    {
+      "date": "2026-11-03",
+      "close": 222000,
+      "ma20": 230975,
+      "foreignNet": -953731,
+      "instNet": -157913,
+      "retailNet": 1111644
+    },
+    {
+      "date": "2026-11-04",
+      "close": 221500,
+      "ma20": 228400,
+      "foreignNet": -3828533,
+      "instNet": 770856,
+      "retailNet": 3057677
+    },
+    {
+      "date": "2026-11-05",
+      "close": 201500,
+      "ma20": 225025,
+      "foreignNet": -5772197,
+      "instNet": 75714,
+      "retailNet": 5696483
+    },
+    {
+      "date": "2026-11-06",
+      "close": 193500,
+      "ma20": 221550,
+      "foreignNet": -655978,
+      "instNet": -242926,
+      "retailNet": 898904
+    },
+    {
+      "date": "2026-11-09",
+      "close": 187000,
+      "ma20": 218350,
+      "foreignNet": -458714,
+      "instNet": 1509865,
+      "retailNet": -1051151
+    },
+    {
+      "date": "2026-11-10",
+      "close": 197300,
+      "ma20": 216515,
+      "foreignNet": 46582,
+      "instNet": 822596,
+      "retailNet": -869178
+    },
+    {
+      "date": "2026-11-11",
+      "close": 208000,
+      "ma20": 215190,
+      "foreignNet": 2648292,
+      "instNet": -629449,
+      "retailNet": -2018843
+    },
+    {
+      "date": "2026-11-12",
+      "close": 206500,
+      "ma20": 215140,
+      "foreignNet": 3611532,
+      "instNet": -1283117,
+      "retailNet": -2328415
+    },
+    {
+      "date": "2026-11-13",
+      "close": 209000,
+      "ma20": 214740,
+      "foreignNet": 8216,
+      "instNet": -328604,
+      "retailNet": 320388
+    },
+    {
+      "date": "2026-11-16",
+      "close": 195000,
+      "ma20": 213315,
+      "foreignNet": -3105597,
+      "instNet": 852610,
+      "retailNet": 2252987
+    },
+    {
+      "date": "2026-11-17",
+      "close": 189800,
+      "ma20": 212355,
+      "foreignNet": -2484383,
+      "instNet": 875284,
+      "retailNet": 1609099
+    },
+    {
+      "date": "2026-11-18",
+      "close": 196400,
+      "ma20": 211000,
+      "foreignNet": -869394,
+      "instNet": 1104534,
+      "retailNet": -235140
+    },
+    {
+      "date": "2026-11-19",
+      "close": 197400,
+      "ma20": 210145,
+      "foreignNet": -561332,
+      "instNet": -186318,
+      "retailNet": 747650
+    },
+    {
+      "date": "2026-11-20",
+      "close": 180900,
+      "ma20": 208515,
+      "foreignNet": -2299994,
+      "instNet": -1915397,
+      "retailNet": 4215391
+    },
+    {
+      "date": "2026-11-23",
+      "close": 180600,
+      "ma20": 206870,
+      "foreignNet": -45179,
+      "instNet": 661271,
+      "retailNet": -616092
+    },
+    {
+      "date": "2026-11-24",
+      "close": 182900,
+      "ma20": 204765,
+      "foreignNet": 2348072,
+      "instNet": 1176494,
+      "retailNet": -3524566
+    },
+    {
+      "date": "2026-11-25",
+      "close": 166900,
+      "ma20": 200860,
+      "foreignNet": -5763083,
+      "instNet": -948317,
+      "retailNet": 6711400
+    },
+    {
+      "date": "2026-11-26",
+      "close": 171500,
+      "ma20": 197910,
+      "foreignNet": -537801,
+      "instNet": 1862261,
+      "retailNet": -1324460
+    },
+    {
+      "date": "2026-11-27",
+      "close": 179500,
+      "ma20": 195860,
+      "foreignNet": 2554942,
+      "instNet": 495416,
+      "retailNet": -3050358
+    },
+    {
+      "date": "2026-11-30",
+      "close": 191100,
+      "ma20": 193915,
+      "foreignNet": 5140224,
+      "instNet": -1067230,
+      "retailNet": -4072994
+    },
+    {
+      "date": "2026-12-01",
+      "close": 194800,
+      "ma20": 192555,
+      "foreignNet": 3068233,
+      "instNet": -206008,
+      "retailNet": -2862225
+    },
+    {
+      "date": "2026-12-02",
+      "close": 192000,
+      "ma20": 191080,
+      "foreignNet": 1255230,
+      "instNet": 73179,
+      "retailNet": -1328409
+    },
+    {
+      "date": "2026-12-03",
+      "close": 200000,
+      "ma20": 191005,
+      "foreignNet": 1468553,
+      "instNet": 1366556,
+      "retailNet": -2835109
+    },
+    {
+      "date": "2026-12-04",
+      "close": 190900,
+      "ma20": 190875,
+      "foreignNet": -1445033,
+      "instNet": 1871819,
+      "retailNet": -426786
+    },
+    {
+      "date": "2026-12-07",
+      "close": 188700,
+      "ma20": 190960,
+      "foreignNet": 0,
+      "instNet": 0,
+      "retailNet": 0
+    }
+  ],
+  "periodBenchmarks": {
+    "3m": {
+      "foreignNet": -46332131,
+      "foreignAvg": 219569,
+      "instNet": 12073099,
+      "instAvg": 231403,
+      "retailNet": 34259032,
+      "retailAvg": 235569,
+      "updatedAt": "2026-12-07 봇 자동 갱신"
+    },
+    "6m": {
+      "foreignNet": -42999603,
+      "foreignAvg": 223593,
+      "instNet": 14479349,
+      "instAvg": 233698,
+      "retailNet": 28520254,
+      "retailAvg": 235569,
+      "updatedAt": "2026-12-07 봇 자동 갱신"
+    },
+    "1y": {
+      "foreignNet": -42999603,
+      "foreignAvg": 223593,
+      "instNet": 14479349,
+      "instAvg": 233698,
+      "retailNet": 28520254,
+      "retailAvg": 235569,
+      "updatedAt": "2026-12-07 봇 자동 갱신"
+    },
+    "anchored": {
+      "foreignNet": -42999603,
+      "foreignAvg": 223593,
+      "instNet": 14479349,
+      "instAvg": 233698,
+      "retailNet": 28520254,
+      "retailAvg": 235569,
+      "updatedAt": "2026-12-07 봇 자동 갱신",
+      "highDate": "2026-06-19",
+      "highPrice": 374500
+    }
+  },
+  "foreignSellModel": null,
+  "quantModel": {
+    "sampleCnt": 67,
+    "win5d": 58.2,
+    "avg5d": 1.39,
+    "win20d": 64.2,
+    "avg20d": 3.15,
+    "atrPct": 6.5,
+    "updatedAt": "2026-12-07 봇 자동 갱신"
+  }
+}
