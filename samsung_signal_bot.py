@@ -212,7 +212,8 @@ def get_market_data(ticker: str) -> pd.DataFrame:
     df["외국인"] = [flow_records.get(dt, (0, 0))[0] for dt in df.index]
     df["기관"] = [flow_records.get(dt, (0, 0))[1] for dt in df.index]
     df["개인"] = -(df["외국인"] + df["기관"])
-    df["대표가"] = (df["고가"] + df["저가"] + df["종가"]) / 3.0
+    # 순매수일 추정 평단가 산출 시 장중 고점 꼬리를 배제하기 위해 (저가 + 종가) / 2 기준가 사용
+    df["대표가"] = (df["저가"] + df["종가"]) / 2.0
 
     df["MA20"] = df["종가"].rolling(window=20).mean()
     df["외국인_5일누적"] = df["외국인"].rolling(window=5).sum()
@@ -356,7 +357,7 @@ def analyze_foreign_sell_prediction(
             "reason": "외국인 3개월 추정 평단가 또는 1년 역사적 표본이 부족해 매도 출회가를 산출할 수 없습니다.",
         }
 
-    # 일별 60거래일 롤링 외국인 매수 가중평균 단가 산출
+    # 일별 60거래일 롤링 외국인 매수 가중평균 단가 산출 ((저가 + 종가) / 2 기준가 반영)
     frgn_buy_qty = df["외국인"].clip(lower=0)
     frgn_buy_amt = df["대표가"] * frgn_buy_qty
     roll_qty = frgn_buy_qty.rolling(window=rolling_window, min_periods=10).sum()
