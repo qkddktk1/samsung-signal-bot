@@ -2,7 +2,7 @@
   "ticker": "005930",
   "stockName": "삼성전자",
   "latestDate": "2026-12-07",
-  "generatedAt": "2026-12-07 11:01:12 KST",
+  "generatedAt": "2026-12-07 14:42:16 KST",
   "records": [
     {
       "date": "2026-10-27",
@@ -238,8 +238,8 @@
     },
     {
       "date": "2026-12-07",
-      "close": 188700,
-      "ma20": 190960,
+      "close": 186100,
+      "ma20": 190830,
       "foreignNet": 0,
       "instNet": 0,
       "retailNet": 0
@@ -248,38 +248,38 @@
   "periodBenchmarks": {
     "3m": {
       "foreignNet": -46332131,
-      "foreignAvg": 219569,
+      "foreignAvg": 217305,
       "instNet": 12073099,
-      "instAvg": 231403,
+      "instAvg": 228784,
       "retailNet": 34259032,
-      "retailAvg": 235569,
+      "retailAvg": 232270,
       "updatedAt": "2026-12-07 봇 자동 갱신"
     },
     "6m": {
       "foreignNet": -42999603,
-      "foreignAvg": 223593,
+      "foreignAvg": 221254,
       "instNet": 14479349,
-      "instAvg": 233698,
+      "instAvg": 231044,
       "retailNet": 28520254,
-      "retailAvg": 235569,
+      "retailAvg": 232270,
       "updatedAt": "2026-12-07 봇 자동 갱신"
     },
     "1y": {
       "foreignNet": -42999603,
-      "foreignAvg": 223593,
+      "foreignAvg": 221254,
       "instNet": 14479349,
-      "instAvg": 233698,
+      "instAvg": 231044,
       "retailNet": 28520254,
-      "retailAvg": 235569,
+      "retailAvg": 232270,
       "updatedAt": "2026-12-07 봇 자동 갱신"
     },
     "anchored": {
       "foreignNet": -42999603,
-      "foreignAvg": 223593,
+      "foreignAvg": 221254,
       "instNet": 14479349,
-      "instAvg": 233698,
+      "instAvg": 231044,
       "retailNet": 28520254,
-      "retailAvg": 235569,
+      "retailAvg": 232270,
       "updatedAt": "2026-12-07 봇 자동 갱신",
       "highDate": "2026-06-19",
       "highPrice": 374500
@@ -292,7 +292,7 @@
     "avg5d": 1.39,
     "win20d": 64.2,
     "avg20d": 3.15,
-    "atrPct": 6.5,
+    "atrPct": 6.59,
     "updatedAt": "2026-12-07 봇 자동 갱신"
   }
 }
