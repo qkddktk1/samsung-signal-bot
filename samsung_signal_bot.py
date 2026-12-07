@@ -1,12 +1,14 @@
 """
-삼성전자(005930) 외국인 수급 기반 자동 매수/매도 시그널 알림 봇 (네이버 JSON API 버전)
-- 네이버 증권 모바일 JSON API를 통해 종가, 20일 이평선, 외국인/기관 순매수 데이터를 안정적으로 수집
-- 텔레그램(Telegram) 및 이메일(Gmail SMTP) 동시/선택 발송 지원
+삼성전자(005930) 외국인 수급 기반 자동 매수/매도 시그널 알림 봇
+- 리포트 최상단에 최근 1개월(20거래일) 외국인·기관·개인 추정 평단가 비교표 및 내 평단가 위치 자동 삽입
+- 네이버 증권 모바일 JSON API 우선 조회 (실패 시 PC 웹페이지 보조)
+- Gmail HTML 표 이메일 + 텔레그램 동시/선택 발송 지원
 """
 
 import os
 import re
 import sys
+import html
 import smtplib
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
@@ -18,7 +20,7 @@ import requests
 import pandas as pd
 
 # ==========================================
-# 1. 사용자 전략 파라미터 (필요 시 자유롭게 수정)
+# 1. 사용자 전략 파라미터
 # ==========================================
 TICKER = "005930"
 STOCK_NAME = "삼성전자"
@@ -34,6 +36,7 @@ CUM_SELL_5D_THRESHOLD = int(os.getenv("CUM_SELL_5D", "-10000000"))
 REENTRY_BUY_DAYS = int(os.getenv("REENTRY_BUY_DAYS", "3"))
 REENTRY_CUM_5D_THRESHOLD = int(os.getenv("REENTRY_CUM_5D", "5000000"))
 HIGH_LOOKBACK_DAYS = int(os.getenv("HIGH_LOOKBACK_DAYS", "20"))
+AVG_COST_LOOKBACK_DAYS = int(os.getenv("AVG_COST_LOOKBACK_DAYS", "20"))  # 최근 1개월(20거래일)
 
 SEND_ONLY_ON_SIGNAL = os.getenv("SEND_ONLY_ON_SIGNAL", "false").lower() == "true"
 FORCE_SEND = os.getenv("FORCE_SEND", "false").lower() == "true"
@@ -87,7 +90,6 @@ def _to_int(val) -> int:
 
 
 def _fetch_investor_flow_json(ticker: str) -> dict:
-    """1차 시도: 네이버 증권 모바일 공식 JSON API로 외국인·기관 순매수 조회"""
     url = f"https://m.stock.naver.com/api/stock/{ticker}/trend?pageSize=40&page=1"
     resp = requests.get(url, headers=HEADERS, timeout=15)
     resp.raise_for_status()
@@ -106,7 +108,6 @@ def _fetch_investor_flow_json(ticker: str) -> dict:
 
 
 def _fetch_investor_flow_html(ticker: str) -> dict:
-    """2차 보조 시도: 네이버 금융 PC 웹페이지 HTML 파싱"""
     pc_headers = dict(HEADERS)
     pc_headers["Referer"] = f"https://finance.naver.com/item/main.naver?code={ticker}"
     flow_records = {}
@@ -132,7 +133,6 @@ def _fetch_investor_flow_html(ticker: str) -> dict:
 
 
 def get_market_data(ticker: str) -> pd.DataFrame:
-    # 1) 일별 시세 (OHLCV) 수집
     ohlcv_url = f"https://fchart.stock.naver.com/sise.nhn?symbol={ticker}&timeframe=day&count=60&requestType=0"
     resp = requests.get(ohlcv_url, headers=HEADERS, timeout=15)
     resp.raise_for_status()
@@ -157,7 +157,6 @@ def get_market_data(ticker: str) -> pd.DataFrame:
 
     df = pd.DataFrame(ohlcv_records).set_index("날짜").sort_index()
 
-    # 2) 외국인·기관 순매수량 수집 (JSON API 우선 -> 실패 시 HTML 보조)
     flow_records = {}
     try:
         flow_records = _fetch_investor_flow_json(ticker)
@@ -176,6 +175,7 @@ def get_market_data(ticker: str) -> pd.DataFrame:
     df["외국인"] = [flow_records.get(dt, (0, 0))[0] for dt in df.index]
     df["기관"] = [flow_records.get(dt, (0, 0))[1] for dt in df.index]
     df["개인"] = -(df["외국인"] + df["기관"])
+    df["대표가"] = (df["고가"] + df["저가"] + df["종가"]) / 3.0
 
     df["MA20"] = df["종가"].rolling(window=20).mean()
     df["외국인_5일누적"] = df["외국인"].rolling(window=5).sum()
@@ -193,6 +193,89 @@ def count_consecutive_days(series: pd.Series, positive: bool) -> int:
         else:
             break
     return count
+
+
+def analyze_monthly_avg_prices(df: pd.DataFrame, lookback: int = AVG_COST_LOOKBACK_DAYS) -> dict:
+    """최근 1개월(20거래일) 외국인·기관·개인 추정 매수 평단가 및 내 평단가 위치 분석"""
+    recent = df.tail(lookback)
+    start_date = recent.index[0].strftime("%Y-%m-%d")
+    end_date = recent.index[-1].strftime("%Y-%m-%d")
+
+    groups = []
+    valid_avgs = {}
+
+    for label in ("외국인", "기관", "개인"):
+        net_sum = int(recent[label].sum())
+        buy_days = recent[recent[label] > 0]
+        total_buy_qty = int(buy_days[label].sum()) if not buy_days.empty else 0
+
+        if total_buy_qty > 0:
+            est_avg = int(round((buy_days["대표가"] * buy_days[label]).sum() / total_buy_qty))
+            diff_krw = AVG_PRICE - est_avg
+            diff_pct = (diff_krw / est_avg) * 100.0
+            valid_avgs[label] = est_avg
+        else:
+            est_avg = None
+            diff_krw = None
+            diff_pct = None
+
+        groups.append({
+            "label": label,
+            "net_sum": net_sum,
+            "est_avg": est_avg,
+            "diff_krw": diff_krw,
+            "diff_pct": diff_pct,
+        })
+
+    # 내 평단가 상대 위치 및 순위 계산 (평단가가 낮을수록 유리 = 1위)
+    ranking_items = [(k, v) for k, v in valid_avgs.items()] + [("나", AVG_PRICE)]
+    ranking_items.sort(key=lambda x: x[1])
+    my_rank = [idx + 1 for idx, (name, _) in enumerate(ranking_items) if name == "나"][0]
+    total_cnt = len(ranking_items)
+
+    if valid_avgs:
+        min_label = min(valid_avgs, key=valid_avgs.get)
+        max_label = max(valid_avgs, key=valid_avgs.get)
+        min_val = valid_avgs[min_label]
+        max_val = valid_avgs[max_label]
+
+        if AVG_PRICE < min_val:
+            pos_pct = 0.0
+            pos_desc = f"모든 수급 주체 1개월 평단가보다 하단 (최저 {min_label} 대비 {AVG_PRICE - min_val:+,}원, 가장 유리)"
+        elif AVG_PRICE > max_val:
+            pos_pct = 100.0
+            pos_desc = f"모든 수급 주체 1개월 평단가보다 상단 (최고 {max_label} 대비 {AVG_PRICE - max_val:+,}원, 가장 높음)"
+        elif max_val > min_val:
+            pos_pct = ((AVG_PRICE - min_val) / (max_val - min_val)) * 100.0
+            pos_desc = f"{min_label}({min_val:,}원)~{max_label}({max_val:,}원) 구간의 하위 {pos_pct:.1f}% 지점"
+        else:
+            pos_pct = 50.0
+            pos_desc = f"수급 주체 1개월 평단가({min_val:,}원)와 동일 수준"
+    else:
+        min_label, max_label, min_val, max_val, pos_pct = "-", "-", AVG_PRICE, AVG_PRICE, 50.0
+        pos_desc = "최근 1개월 순매수 표본 부족으로 비교 불가"
+
+    # 텍스트 게이지 바 생성
+    bar_len = 12
+    marker_idx = min(bar_len - 1, max(0, int(round((pos_pct / 100.0) * (bar_len - 1)))))
+    gauge = "".join("●" if i == marker_idx else "─" for i in range(bar_len))
+
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "lookback": len(recent),
+        "groups": groups,
+        "my_rank": my_rank,
+        "total_cnt": total_cnt,
+        "min_label": min_label,
+        "max_label": max_label,
+        "min_val": min_val,
+        "max_val": max_val,
+        "pos_pct": pos_pct,
+        "pos_desc": pos_desc,
+        "gauge": gauge,
+        "ranking_text": " < ".join(f"{n}({p:,}원)" for n, p in ranking_items),
+    }
 
 
 def evaluate_signal(df: pd.DataFrame) -> dict:
@@ -232,7 +315,7 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
             sub = "외국인 매도 강도가 전일 대비 둔화되는 흐름입니다."
         else:
             sub = "외국인 매도세가 이어지고 있으므로 장 마감 부근 분할 집행을 권장합니다."
-        action_guide = f"월 300만 원(또는 1월 3,000만 원) 예산 범위 내 분할 매수 개시. {sub}"
+        action_guide = f"예산 범위 내 분할 매수 개시. {sub}"
         is_alert_trigger = True
 
     elif reached_trim_zone and (consec_sell >= CONSEC_SELL_DAYS or foreign_5d <= CUM_SELL_5D_THRESHOLD) and (close < ma20):
@@ -270,6 +353,8 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
     core_shares = int(round(HOLDING_SHARES * CORE_RATIO))
     tactical_shares = HOLDING_SHARES - core_shares
 
+    monthly_avg = analyze_monthly_avg_prices(df, AVG_COST_LOOKBACK_DAYS)
+
     return {
         "date": latest_date.strftime("%Y-%m-%d"),
         "close": close,
@@ -292,19 +377,50 @@ def evaluate_signal(df: pd.DataFrame) -> dict:
         "profit_pct": profit_pct,
         "core_shares": core_shares,
         "tactical_shares": tactical_shares,
+        "monthly_avg": monthly_avg,
     }
 
 
-def format_report(res: dict) -> tuple[str, str]:
+def format_report(res: dict) -> tuple[str, str, str]:
     subject = f"[{STOCK_NAME} 시그널] {res['date']} {res['close']:,}원 ({res['change_pct']:+.2f}%) - {res['signal_code']}"
+    m = res["monthly_avg"]
     streak_text = (
         f"순매수 {res['consec_buy']}일 연속"
         if res["consec_buy"] > 0
         else f"순매도 {res['consec_sell']}일 연속"
     )
 
+    # 1) 텍스트 표 구성 (텔레그램 / 콘솔 / 일반 텍스트 이메일)
+    table_lines = [
+        f"📌 최근 1개월({m['lookback']}거래일: {m['start_date']}~{m['end_date']}) 주체별 추정 평단가 비교",
+        "┌──────┬──────────────┬────────────┬─────────────────────┐",
+        "│ 주체 │ 1개월 누적수급 │ 추정 평단가 │ 내 평단가 대비 격차   │",
+        "├──────┼──────────────┼────────────┼─────────────────────┤",
+    ]
+    for g in m["groups"]:
+        avg_str = f"{g['est_avg']:,}원" if g["est_avg"] is not None else "순매수없음"
+        diff_str = (
+            f"{g['diff_krw']:+,}원 ({g['diff_pct']:+.2f}%)"
+            if g["diff_krw"] is not None
+            else "-"
+        )
+        table_lines.append(
+            f"│ {g['label']:<3} │ {g['net_sum']:>+11,}주 │ {avg_str:>9} │ {diff_str:<19} │"
+        )
+    table_lines.extend([
+        "├──────┼──────────────┼────────────┼─────────────────────┤",
+        f"│ 나   │ {HOLDING_SHARES:>11,}주 │ {AVG_PRICE:>8,}원 │ 기준 (유리 순위 {m['my_rank']}/{m['total_cnt']}위) │",
+        "└──────┴──────────────┴────────────┴─────────────────────┘",
+        f"📍 내 평단가 위치: {m['pos_desc']}",
+        f"   [{m['min_label']} {m['min_val']:,}원] {m['gauge']} [{m['max_label']} {m['max_val']:,}원]",
+        f"   낮은 순(유리): {m['ranking_text']}",
+    ])
+    top_table_text = "\n".join(table_lines)
+
     body = (
         f"📊 {STOCK_NAME}({TICKER}) 장 마감 수급 리포트 ({res['date']})\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"{top_table_text}\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"{res['signal_title']}\n\n"
         f"💡 대응 가이드\n"
@@ -325,7 +441,66 @@ def format_report(res: dict) -> tuple[str, str]:
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"기준: 매수 ≤ {BUY_FLOOR_PRICE:,}원 | 축소감시 ≥ {TRIM_TRIGGER_PRICE:,}원"
     )
-    return subject, body
+
+    # 2) Gmail용 HTML 표 리포트
+    html_rows = ""
+    for g in m["groups"]:
+        avg_str = f"{g['est_avg']:,}원" if g["est_avg"] is not None else "순매수 없음"
+        if g["diff_krw"] is not None:
+            color = "#d93025" if g["diff_krw"] > 0 else "#188038"
+            diff_str = f"<span style='color:{color};font-weight:bold;'>{g['diff_krw']:+,}원 ({g['diff_pct']:+.2f}%)</span>"
+        else:
+            diff_str = "-"
+        html_rows += (
+            f"<tr>"
+            f"<td style='padding:8px;border:1px solid #ddd;font-weight:bold;'>{g['label']}</td>"
+            f"<td style='padding:8px;border:1px solid #ddd;text-align:right;'>{g['net_sum']:+,}주</td>"
+            f"<td style='padding:8px;border:1px solid #ddd;text-align:right;'>{avg_str}</td>"
+            f"<td style='padding:8px;border:1px solid #ddd;text-align:right;'>{diff_str}</td>"
+            f"</tr>"
+        )
+
+    html_rows += (
+        f"<tr style='background:#eef4ff;font-weight:bold;'>"
+        f"<td style='padding:8px;border:1px solid #ddd;'>나 (보유)</td>"
+        f"<td style='padding:8px;border:1px solid #ddd;text-align:right;'>{HOLDING_SHARES:,}주</td>"
+        f"<td style='padding:8px;border:1px solid #ddd;text-align:right;'>{AVG_PRICE:,}원</td>"
+        f"<td style='padding:8px;border:1px solid #ddd;text-align:right;'>유리 순위 {m['my_rank']} / {m['total_cnt']}위</td>"
+        f"</tr>"
+    )
+
+    detail_body_html = html.escape(body.split("━━━━━━━━━━━━━━━━━━━━━━\n", 2)[-1]).replace("\n", "<br>")
+    html_body = f"""
+    <html>
+      <body style="font-family: 'Malgun Gothic', Arial, sans-serif; color:#222; line-height:1.6;">
+        <h2 style="margin-bottom:4px;">📊 {STOCK_NAME}({TICKER}) 장 마감 수급 리포트 ({res['date']})</h2>
+        <p style="margin-top:0;color:#555;font-size:13px;">
+          최근 1개월({m['lookback']}거래일: {m['start_date']} ~ {m['end_date']}) 주체별 추정 매수 평단가 대비 내 평단가 위치
+        </p>
+        <table style="border-collapse:collapse;width:100%;max-width:620px;font-size:14px;margin-bottom:10px;">
+          <thead>
+            <tr style="background:#f4f6f8;">
+              <th style="padding:8px;border:1px solid #ddd;text-align:left;">수급 주체</th>
+              <th style="padding:8px;border:1px solid #ddd;text-align:right;">1개월 누적 수급</th>
+              <th style="padding:8px;border:1px solid #ddd;text-align:right;">1개월 추정 평단가</th>
+              <th style="padding:8px;border:1px solid #ddd;text-align:right;">내 평단가 대비 격차</th>
+            </tr>
+          </thead>
+          <tbody>
+            {html_rows}
+          </tbody>
+        </table>
+        <div style="background:#f8f9fa;border-left:4px solid #1a73e8;padding:10px 12px;max-width:596px;margin-bottom:16px;font-size:13px;">
+          <strong>📍 내 평단가 위치:</strong> {html.escape(m['pos_desc'])}<br>
+          <span style="color:#555;">• 평단가 낮은 순(유리): {html.escape(m['ranking_text'])}</span>
+        </div>
+        <div style="font-size:14px;max-width:620px;">
+          {detail_body_html}
+        </div>
+      </body>
+    </html>
+    """
+    return subject, body, html_body
 
 
 def send_telegram(message: str) -> None:
@@ -342,7 +517,7 @@ def send_telegram(message: str) -> None:
     print("[Telegram] 알림 발송 완료")
 
 
-def send_email(subject: str, body: str) -> None:
+def send_email(subject: str, body: str, html_body: str = "") -> None:
     sender = os.getenv("EMAIL_SENDER", "").strip()
     password = os.getenv("EMAIL_PASSWORD", "").strip()
     receiver = os.getenv("EMAIL_RECEIVER", "").strip()
@@ -353,11 +528,13 @@ def send_email(subject: str, body: str) -> None:
         print("[Email] 환경변수 미설정으로 발송을 건너뜁니다.")
         return
 
-    msg = MIMEMultipart()
+    msg = MIMEMultipart("alternative")
     msg["From"] = sender
     msg["To"] = receiver
     msg["Subject"] = subject
     msg.attach(MIMEText(body, "plain", "utf-8"))
+    if html_body:
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     with smtplib.SMTP(smtp_server, smtp_port, timeout=20) as server:
         server.starttls()
@@ -378,7 +555,7 @@ def main() -> None:
         sys.exit(0)
 
     res = evaluate_signal(df)
-    subject, body = format_report(res)
+    subject, body, html_body = format_report(res)
     print(body)
 
     if SEND_ONLY_ON_SIGNAL and (not res["is_alert_trigger"]) and (not FORCE_SEND):
@@ -386,7 +563,7 @@ def main() -> None:
         return
 
     send_telegram(body)
-    send_email(subject, body)
+    send_email(subject, body, html_body)
 
 
 if __name__ == "__main__":
