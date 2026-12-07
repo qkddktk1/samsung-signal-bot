@@ -8,6 +8,7 @@
 import os
 import re
 import sys
+import json
 import math
 import html
 import smtplib
@@ -49,6 +50,7 @@ LOOKBACK_1Y = int(os.getenv("LOOKBACK_1Y", "240"))   # 1년 (장기 매물대 �
 # 알림 발송 옵션
 SEND_ONLY_ON_SIGNAL = os.getenv("SEND_ONLY_ON_SIGNAL", "false").lower() == "true"
 FORCE_SEND = os.getenv("FORCE_SEND", "false").lower() == "true"
+DASHBOARD_JSON_PATH = os.getenv("DASHBOARD_JSON_PATH", "dashboard_data.json")
 
 KST = timezone(timedelta(hours=9))
 HEADERS = {
@@ -1303,6 +1305,83 @@ def send_email(subject: str, body: str, html_body: str = "") -> None:
     print("[Email] 이메일 발송 완료")
 
 
+def export_dashboard_json(df: pd.DataFrame, res: dict, output_path: str = DASHBOARD_JSON_PATH) -> None:
+    """
+    웹 대시보드 자동 동기화용 JSON 파일 생성
+    - 보안: 보유 수량·평단가 등 개인 자산 정보는 제외하고 공개 시장·수급·통계 데이터만 저장
+    """
+    def _extract_bm(period_dict: dict, updated_label: str) -> dict:
+        by_label = {g["label"]: g for g in period_dict.get("groups", [])}
+        return {
+            "foreignNet": int(by_label.get("외국인", {}).get("net_sum", 0)),
+            "foreignAvg": int(by_label.get("외국인", {}).get("est_avg") or 0),
+            "instNet": int(by_label.get("기관", {}).get("net_sum", 0)),
+            "instAvg": int(by_label.get("기관", {}).get("est_avg") or 0),
+            "retailNet": int(by_label.get("개인", {}).get("net_sum", 0)),
+            "retailAvg": int(by_label.get("개인", {}).get("est_avg") or 0),
+            "updatedAt": updated_label,
+        }
+
+    # 최근 30거래일 일별 시세·수급 레코드 추출
+    recent_30 = df.tail(30)
+    records = []
+    for dt, row in recent_30.iterrows():
+        close_val = int(row["종가"])
+        ma20_val = int(round(row["MA20"])) if pd.notna(row["MA20"]) else close_val
+        records.append({
+            "date": dt.strftime("%Y-%m-%d"),
+            "close": close_val,
+            "ma20": ma20_val,
+            "foreignNet": int(row["외국인"]),
+            "instNet": int(row["기관"]),
+            "retailNet": int(row["개인"]),
+        })
+
+    date_tag = f"{res['date']} 봇 자동 갱신"
+    anchored = res.get("anchored_high", {})
+    anchored_bm = _extract_bm(anchored, date_tag) if anchored else {}
+    if anchored:
+        anchored_bm["highDate"] = anchored.get("high_date", "")
+        anchored_bm["highPrice"] = int(anchored.get("high_price", 0))
+
+    fsp = res.get("foreign_sell_pred", {})
+    vbt = res.get("vol_bt", {})
+
+    payload = {
+        "ticker": TICKER,
+        "stockName": STOCK_NAME,
+        "latestDate": res["date"],
+        "generatedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+        "records": records,
+        "periodBenchmarks": {
+            "3m": _extract_bm(res["avg_3m"], date_tag),
+            "6m": _extract_bm(res["avg_6m"], date_tag),
+            "1y": _extract_bm(res["avg_1y"], date_tag),
+            "anchored": anchored_bm,
+        },
+        "foreignSellModel": {
+            "warnRetPct": round(float(fsp.get("warn_ret", 8.5)), 2),
+            "mainRetPct": round(float(fsp.get("main_ret", 14.2)), 2),
+            "peakRetPct": round(float(fsp.get("peak_ret", 21.5)), 2),
+            "sampleDays": int(fsp.get("sample_days", 0)),
+            "updatedAt": date_tag,
+        } if fsp.get("available") else None,
+        "quantModel": {
+            "sampleCnt": int(vbt.get("sample_cnt", 0)),
+            "win5d": round(float(vbt.get("win_5d", 0.0)), 1),
+            "avg5d": round(float(vbt.get("avg_5d", 0.0)), 2),
+            "win20d": round(float(vbt.get("win_20d", 0.0)), 1),
+            "avg20d": round(float(vbt.get("avg_20d", 0.0)), 2),
+            "atrPct": round(float(vbt.get("atr_pct", 0.0)), 2),
+            "updatedAt": date_tag,
+        } if vbt else None,
+    }
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    print(f"[Dashboard] {output_path} 자동 업데이트 완료 ({res['date']})")
+
+
 def main() -> None:
     now_kst = datetime.now(KST)
     today_str = now_kst.strftime("%Y-%m-%d")
@@ -1315,6 +1394,7 @@ def main() -> None:
         sys.exit(0)
 
     res = evaluate_signal(df)
+    export_dashboard_json(df, res)
     subject, body, html_body = format_report(res)
     print(body)
 
