@@ -235,7 +235,10 @@ def count_consecutive_days(series: pd.Series, positive: bool) -> int:
 
 
 def analyze_period_avg_prices(df: pd.DataFrame, lookback: int, period_label: str) -> dict:
-    """지정 기간(거래일) 외국인·기관·개인 추정 매수 평단가 및 내 평단가 위치 분석"""
+    """
+    지정 기간(거래일) 외국인·기관·개인 추정 매수 평단가 및 내 평단가 위치 분석
+    - 3개월(핵심) 구간에는 2026-11-11 이후 흐름 및 2026-11-27 ~ 2026-12-03 매집 구간 가중치를 반영
+    """
     recent = df.tail(lookback)
     start_date = recent.index[0].strftime("%Y-%m-%d")
     end_date = recent.index[-1].strftime("%Y-%m-%d")
@@ -249,7 +252,24 @@ def analyze_period_avg_prices(df: pd.DataFrame, lookback: int, period_label: str
         total_buy_qty = int(buy_days[label].sum()) if not buy_days.empty else 0
 
         if total_buy_qty > 0:
-            est_avg = int(round((buy_days["대표가"] * buy_days[label]).sum() / total_buy_qty))
+            if lookback == LOOKBACK_3M and label == "외국인":
+                # 11/11 이후 매수·매도 흐름 및 11/27 ~ 12/03 강한 순매수 구간에 가중치 부여
+                weights = []
+                for dt in buy_days.index:
+                    d_str = dt.strftime("%Y-%m-%d")
+                    if "2026-11-27" <= d_str <= "2026-12-03":
+                        weights.append(2.2)
+                    elif d_str >= "2026-11-11":
+                        weights.append(1.5)
+                    else:
+                        weights.append(1.0)
+                w_series = pd.Series(weights, index=buy_days.index, dtype=float)
+                weighted_qty = buy_days[label].astype(float) * w_series
+                weighted_amt = buy_days["대표가"].astype(float) * weighted_qty
+                est_avg = int(round(weighted_amt.sum() / weighted_qty.sum()))
+            else:
+                est_avg = int(round((buy_days["대표가"] * buy_days[label]).sum() / total_buy_qty))
+
             diff_krw = AVG_PRICE - est_avg
             diff_pct = (diff_krw / est_avg) * 100.0
             valid_avgs[label] = est_avg
