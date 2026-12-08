@@ -187,6 +187,12 @@ def get_market_data(ticker: str) -> pd.DataFrame:
                 "종가": int(parts[4]),
                 "거래량": int(parts[5]),
             })
+
+    if not ohlcv_records:
+        raise RuntimeError("네이버 금융 일별 시세(OHLCV) 데이터를 불러오지 못했습니다.")
+
+    df = pd.DataFrame(ohlcv_records).drop_duplicates(subset=["날짜"]).sort_values("날짜").set_index("날짜")
+
     # 2) 외국인·기관 순매수량 수집 (JSON API 우선 -> 실패하거나 최신일 수급이 0이면 HTML 보조 병합)
     flow_records = {}
     try:
