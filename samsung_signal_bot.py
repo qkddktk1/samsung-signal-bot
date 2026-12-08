@@ -187,24 +187,24 @@ def get_market_data(ticker: str) -> pd.DataFrame:
                 "종가": int(parts[4]),
                 "거래량": int(parts[5]),
             })
-
-    if not ohlcv_records:
-        raise RuntimeError("네이버 금융 일별 시세 데이터를 불러오지 못했습니다.")
-
-    df = pd.DataFrame(ohlcv_records).set_index("날짜").sort_index()
-
-    # 2) 외국인·기관 순매수량 수집 (JSON API 우선 -> 실패 시 HTML 보조)
+    # 2) 외국인·기관 순매수량 수집 (JSON API 우선 -> 실패하거나 최신일 수급이 0이면 HTML 보조 병합)
     flow_records = {}
     try:
         flow_records = _fetch_investor_flow_json(ticker, target_days=300)
     except Exception as e:
         print(f"[안내] 모바일 JSON API 조회 실패({e}), PC 웹페이지로 재시도합니다.")
 
-    if not flow_records:
+    latest_dt = df.index[-1]
+    latest_flow = flow_records.get(latest_dt, (0, 0))
+    if not flow_records or (latest_flow[0] == 0 and latest_flow[1] == 0):
         try:
-            flow_records = _fetch_investor_flow_html(ticker, target_days=300)
+            html_records = _fetch_investor_flow_html(ticker, target_days=60)
+            for dt_k, val_v in html_records.items():
+                cur_v = flow_records.get(dt_k, (0, 0))
+                if (cur_v[0] == 0 and cur_v[1] == 0) and (val_v[0] != 0 or val_v[1] != 0):
+                    flow_records[dt_k] = val_v
         except Exception as e:
-            print(f"[안내] PC 웹페이지 조회 실패({e})")
+            print(f"[안내] PC 웹페이지 보조 조회 실패({e})")
 
     if not flow_records:
         raise RuntimeError("네이버 금융 투자자별 수급 데이터를 불러오지 못했습니다.")
