@@ -1,4 +1,4 @@
-ame: Samsung Foreign Flow Signal Bot
+name: Samsung Foreign Flow Signal Bot
 
 on:
 schedule:
