@@ -1,17 +1,9 @@
 {
   "ticker": "005930",
   "stockName": "삼성전자",
-  "latestDate": "2026-12-08",
-  "generatedAt": "2026-12-09 08:54:22 KST",
+  "latestDate": "2026-12-09",
+  "generatedAt": "2026-12-09 17:47:09 KST",
   "records": [
-    {
-      "date": "2026-10-28",
-      "close": 245000,
-      "ma20": 240575,
-      "foreignNet": 1522344,
-      "instNet": 1620180,
-      "retailNet": -3142524
-    },
     {
       "date": "2026-10-29",
       "close": 230500,
@@ -243,17 +235,25 @@
       "foreignNet": -1102295,
       "instNet": -56744,
       "retailNet": 1159039
+    },
+    {
+      "date": "2026-12-09",
+      "close": 182200,
+      "ma20": 188985,
+      "foreignNet": 0,
+      "instNet": 0,
+      "retailNet": 0
     }
   ],
   "periodBenchmarks": {
     "3m": {
-      "foreignNet": -45260106,
+      "foreignNet": -39490653,
       "foreignAvg": 195880,
-      "instNet": 10057136,
-      "instAvg": 227009,
-      "retailNet": 35202970,
-      "retailAvg": 230654,
-      "updatedAt": "2026-12-08 봇 자동 갱신"
+      "instNet": 5790151,
+      "instAvg": 222180,
+      "retailNet": 33700502,
+      "retailAvg": 230037,
+      "updatedAt": "2026-12-09 봇 자동 갱신"
     },
     "6m": {
       "foreignNet": -45260106,
@@ -262,7 +262,7 @@
       "instAvg": 227009,
       "retailNet": 35202970,
       "retailAvg": 230654,
-      "updatedAt": "2026-12-08 봇 자동 갱신"
+      "updatedAt": "2026-12-09 봇 자동 갱신"
     },
     "1y": {
       "foreignNet": -45260106,
@@ -271,7 +271,7 @@
       "instAvg": 227009,
       "retailNet": 35202970,
       "retailAvg": 230654,
-      "updatedAt": "2026-12-08 봇 자동 갱신"
+      "updatedAt": "2026-12-09 봇 자동 갱신"
     },
     "anchored": {
       "foreignNet": -45260106,
@@ -280,19 +280,19 @@
       "instAvg": 227009,
       "retailNet": 35202970,
       "retailAvg": 230654,
-      "updatedAt": "2026-12-08 봇 자동 갱신",
+      "updatedAt": "2026-12-09 봇 자동 갱신",
       "highDate": "2026-06-19",
       "highPrice": 374500
     }
   },
   "foreignSellModel": null,
   "quantModel": {
-    "sampleCnt": 21,
-    "win5d": 52.4,
-    "avg5d": -0.36,
+    "sampleCnt": 22,
+    "win5d": 50.0,
+    "avg5d": -0.6,
     "win20d": 0.0,
-    "avg20d": -11.58,
-    "atrPct": 6.44,
-    "updatedAt": "2026-12-08 봇 자동 갱신"
+    "avg20d": -11.62,
+    "atrPct": 6.47,
+    "updatedAt": "2026-12-09 봇 자동 갱신"
   }
 }
