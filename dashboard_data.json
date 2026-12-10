@@ -1,17 +1,9 @@
 {
   "ticker": "005930",
   "stockName": "삼성전자",
-  "latestDate": "2026-12-09",
-  "generatedAt": "2026-12-09 18:36:32 KST",
+  "latestDate": "2026-12-10",
+  "generatedAt": "2026-12-10 17:57:07 KST",
   "records": [
-    {
-      "date": "2026-10-29",
-      "close": 230500,
-      "ma20": 238350,
-      "foreignNet": -518762,
-      "instNet": 245680,
-      "retailNet": 273082
-    },
     {
       "date": "2026-10-30",
       "close": 220500,
@@ -238,8 +230,16 @@
     },
     {
       "date": "2026-12-09",
-      "close": 182300,
-      "ma20": 188990,
+      "close": 182400,
+      "ma20": 188995,
+      "foreignNet": -687747,
+      "instNet": -1732537,
+      "retailNet": 2420284
+    },
+    {
+      "date": "2026-12-10",
+      "close": 186200,
+      "ma20": 187980,
       "foreignNet": 0,
       "instNet": 0,
       "retailNet": 0
@@ -247,40 +247,40 @@
   ],
   "periodBenchmarks": {
     "3m": {
-      "foreignNet": -39490653,
+      "foreignNet": -36647253,
       "foreignAvg": 195880,
-      "instNet": 5790151,
+      "instNet": 6266208,
       "instAvg": 222180,
-      "retailNet": 33700502,
-      "retailAvg": 230037,
-      "updatedAt": "2026-12-09 봇 자동 갱신"
+      "retailNet": 30381045,
+      "retailAvg": 226713,
+      "updatedAt": "2026-12-10 봇 자동 갱신"
     },
     "6m": {
-      "foreignNet": -45260106,
+      "foreignNet": -40178400,
       "foreignAvg": 217305,
-      "instNet": 10057136,
-      "instAvg": 227009,
-      "retailNet": 35202970,
-      "retailAvg": 230654,
-      "updatedAt": "2026-12-09 봇 자동 갱신"
+      "instNet": 4057614,
+      "instAvg": 222180,
+      "retailNet": 36120786,
+      "retailAvg": 228728,
+      "updatedAt": "2026-12-10 봇 자동 갱신"
     },
     "1y": {
-      "foreignNet": -45260106,
+      "foreignNet": -40178400,
       "foreignAvg": 217305,
-      "instNet": 10057136,
-      "instAvg": 227009,
-      "retailNet": 35202970,
-      "retailAvg": 230654,
-      "updatedAt": "2026-12-09 봇 자동 갱신"
+      "instNet": 4057614,
+      "instAvg": 222180,
+      "retailNet": 36120786,
+      "retailAvg": 228728,
+      "updatedAt": "2026-12-10 봇 자동 갱신"
     },
     "anchored": {
-      "foreignNet": -45260106,
+      "foreignNet": -40178400,
       "foreignAvg": 217305,
-      "instNet": 10057136,
-      "instAvg": 227009,
-      "retailNet": 35202970,
-      "retailAvg": 230654,
-      "updatedAt": "2026-12-09 봇 자동 갱신",
+      "instNet": 4057614,
+      "instAvg": 222180,
+      "retailNet": 36120786,
+      "retailAvg": 228728,
+      "updatedAt": "2026-12-10 봇 자동 갱신",
       "highDate": "2026-06-19",
       "highPrice": 374500
     }
@@ -292,7 +292,7 @@
     "avg5d": -0.6,
     "win20d": 0.0,
     "avg20d": -11.62,
-    "atrPct": 6.47,
-    "updatedAt": "2026-12-09 봇 자동 갱신"
+    "atrPct": 6.03,
+    "updatedAt": "2026-12-10 봇 자동 갱신"
   }
 }
