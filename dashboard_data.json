@@ -2,7 +2,7 @@
   "ticker": "005930",
   "stockName": "삼성전자",
   "latestDate": "2026-12-11",
-  "generatedAt": "2026-12-11 17:39:02 KST",
+  "generatedAt": "2026-12-11 18:26:58 KST",
   "records": [
     {
       "date": "2026-11-02",
@@ -238,8 +238,8 @@
     },
     {
       "date": "2026-12-11",
-      "close": 176800,
-      "ma20": 186395,
+      "close": 177200,
+      "ma20": 186415,
       "foreignNet": 0,
       "instNet": 0,
       "retailNet": 0
@@ -292,7 +292,7 @@
     "avg5d": -0.64,
     "win20d": 0.0,
     "avg20d": -11.21,
-    "atrPct": 6.4,
+    "atrPct": 6.39,
     "updatedAt": "2026-12-11 봇 자동 갱신"
   }
 }
